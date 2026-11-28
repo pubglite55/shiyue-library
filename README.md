@@ -14,7 +14,7 @@
 - 前端：Vite + React 19 + TypeScript + Tailwind CSS 4 + Zustand
 - 账号与数据：Supabase Postgres + RPC
 - 安全：密码哈希、数据库会话令牌、固定窗口限流、RLS + security definer RPC
-- 界面：纸墨底色、松绿主色与朱印标识；信息优先，动效克制并尊重 `prefers-reduced-motion`
+- 界面：纸墨底色、墨黑主色与朱印标识；信息优先，动效克制并尊重 `prefers-reduced-motion`
 
 ## 账号体系
 

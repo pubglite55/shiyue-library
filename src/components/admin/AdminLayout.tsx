@@ -48,7 +48,7 @@ function SidebarContent({
   const account = useLibraryStore((state) => state.account);
 
   return (
-    <div className="flex h-full flex-col bg-[#18241e] text-[#e9e4d7]">
+    <div className="flex h-full flex-col bg-ink text-[#e9e4d7]">
       <div className="border-b border-white/10 px-5 py-5">
         <Brand to="/admin/books" tone="dark" subtitle="馆务台" onClick={onNavigate} />
       </div>
@@ -156,7 +156,7 @@ export function AdminLayout() {
       </aside>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="w-[272px] border-r border-black/20 bg-[#18241e] p-0 text-[#e9e4d7]">
+        <SheetContent side="left" className="w-[272px] border-r border-black/20 bg-ink p-0 text-[#e9e4d7]">
           <SheetTitle className="sr-only">馆务导航</SheetTitle>
           <SheetDescription className="sr-only">后台管理端导航菜单</SheetDescription>
           <SidebarContent

@@ -21,8 +21,8 @@
 :root {
   --site-bg: #f2efe7;
   --site-fg: #1b1a17;
-  --site-accent: #244235;
-  --site-on-accent: #f8f6ef;
+  --site-accent: #23221e;
+  --site-on-accent: #f8f5ec;
   --site-surface: #fbfaf6;
   --site-muted: #5e5b52;
   --site-border: #ddd6c6;
@@ -43,7 +43,8 @@
   --popover-foreground: var(--site-fg);
   --primary: var(--site-accent);
   --primary-foreground: var(--site-on-accent);
-  --primary-deep: #1b332a;
+  --primary-deep: #11100e;
+  --ink: #1a1916;
   --secondary: #e9e5d9;
   --secondary-foreground: #33322d;
   --muted: #efebe1;
@@ -63,10 +64,10 @@
   --sidebar-accent-foreground: var(--site-fg);
   --sidebar-border: var(--site-border);
   --sidebar-ring: var(--site-accent);
-  --chart-1: #244235;
+  --chart-1: #23221e;
   --chart-2: #9c3b2e;
   --chart-3: #8a6428;
-  --chart-4: #4a5c54;
+  --chart-4: #4f5b66;
   --chart-5: #7a6a56;
 
   --seal: #9c3b2e;
@@ -109,6 +110,7 @@
   --color-stone-light: var(--stone-light);
   --color-sand: var(--sand);
   --color-cream: var(--cream);
+  --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-seal: var(--seal);
   --color-seal-soft: var(--seal-soft);

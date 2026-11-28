@@ -25,7 +25,7 @@ export function AuthShell({
 }) {
   return (
     <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[0.82fr_1.18fr]">
-      <aside className="hidden flex-col justify-between bg-[#1b2b24] px-12 py-12 text-[#efe9dc] lg:flex">
+      <aside className="hidden flex-col justify-between bg-ink px-12 py-12 text-[#efe9dc] lg:flex">
         <Brand tone="dark" subtitle="线上借阅服务" />
 
         <div className="max-w-[360px]">

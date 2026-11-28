@@ -80,7 +80,7 @@ export function ReaderLayout() {
 
   return (
     <div className="min-h-dvh bg-background">
-      <div className="hidden bg-[#1b2b24] text-[#e9e4d7] lg:block">
+      <div className="hidden bg-ink text-[#e9e4d7] lg:block">
         <div className="mx-auto flex h-8 max-w-[1180px] items-center justify-between px-8 text-[11px]">
           <div className="flex items-center gap-5">
             <span>开放时间 · 周一至周日 08:00–22:00</span>

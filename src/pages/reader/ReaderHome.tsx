@@ -136,7 +136,7 @@ export function ReaderHome() {
           </div>
 
           <div className="border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border bg-[#1b2b24] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-border bg-ink px-5 py-3.5">
               <span className="text-[12px] font-medium text-[#efe9dc]">今日服务</span>
               <span className="text-[11px] text-white/60">{todayLabel()}</span>
             </div>

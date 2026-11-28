@@ -146,7 +146,7 @@ export function ReaderMe() {
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_0.95fr] lg:items-start lg:gap-6">
         <section className="border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border bg-[#1b2b24] px-5 py-3.5">
+          <div className="flex items-center justify-between border-b border-border bg-ink px-5 py-3.5">
             <div>
               <p className="text-[9.5px] tracking-[0.16em] text-white/50">读者证 · READER CARD</p>
               <p className="mt-0.5 font-serif text-[14px] text-[#efe9dc]">拾页图书馆</p>

@@ -118,7 +118,7 @@ export function ReaderSearch() {
                   type="checkbox"
                   checked={onlyAvailable}
                   onChange={(event) => patchParams({ only: event.target.checked ? "1" : null })}
-                  className="size-3.5 accent-[#244235]"
+                  className="size-3.5 accent-primary"
                 />
                 仅显示可借馆藏
               </label>
@@ -150,7 +150,7 @@ export function ReaderSearch() {
                 type="checkbox"
                 checked={onlyAvailable}
                 onChange={(event) => patchParams({ only: event.target.checked ? "1" : null })}
-                className="size-3.5 accent-[#244235]"
+                className="size-3.5 accent-primary"
               />
               仅看可借
             </label>
