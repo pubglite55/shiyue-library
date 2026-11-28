@@ -7,7 +7,7 @@
   flex-direction: column;
   overflow: hidden;
   padding: 38rpx 48rpx calc(30rpx + env(safe-area-inset-bottom));
-  background: #1a1916;
+  background: #1b2b24;
   color: #f3efe2;
 }
 

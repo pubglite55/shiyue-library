@@ -61,7 +61,7 @@ Supabase Postgres（现有 lib_books / lib_loans / lib_accounts / lib_sessions�
 | `src/lib/supabase.ts` | 不复用浏览器 fetch 客户端；改写成 `wx.request`/云函数调用封装 |
 | `src/store/library.ts` | 不引入 Zustand 到小程序；用轻量页面状态 + 全局 session 单例 |
 | 现有 RPC | 复用 `api_bootstrap`、`api_login`、`api_register`、`api_borrow`、`api_return` 等业务契约 |
-| 现有视觉 | 复用纸墨底色、墨黑主色、朱印、宋体书名；在 WXSS 重新实现，不搬 Tailwind |
+| 现有视觉 | 复用纸墨底色、墨绿主色、朱印、宋体书名；在 WXSS 重新实现，不搬 Tailwind |
 | 书封 | 继续用 CSS 生成色块书封，不依赖外部图片域名，包体更小 |
 
 ## 4. 关键技术决策
@@ -199,7 +199,7 @@ POST /rpc
 | 登录绑定 | 微信授权、绑定已有账号、注册新账号 | needs_binding / 绑定冲突 / 限流 |
 | 隐私说明 | 数据收集范围、用途、删除方式 | 首次使用引导 |
 
-视觉保持一致：纸墨底色 `#F2EFE7`、墨黑 `#23221E`、朱印 `#9C3B2E`；书封继续用 CSS 生成，**不引入远程字体、远程书封和 WebView**，避免额外域名与包体问题。
+视觉保持一致：纸墨底色 `#F2EFE7`、墨绿 `#244235`、朱印 `#9C3B2E`；书封继续用 CSS 生成，**不引入远程字体、远程书封和 WebView**，避免额外域名与包体问题。
 
 交互要求：
 

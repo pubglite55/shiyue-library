@@ -113,7 +113,7 @@
   height: 88rpx;
   align-items: center;
   justify-content: center;
-  background: #23221e;
+  background: #244235;
   color: #f8f5ec;
   font-size: 22rpx;
   letter-spacing: 1rpx;
