@@ -1,64 +1,141 @@
-# Qoder Sites React starter
+# 拾页图书馆 · 图书管理系统
 
-A React, TypeScript, Vite and Tailwind frontend with a bundled Shadcn component catalog. Vite produces static files in `dist/`. Server behavior belongs in the optional Qoder Sites Function, not a Node or framework server.
+一个已上线的图书借阅系统。同一个站点包含两个端：
 
-## Develop
+- **读者端**：馆藏检索、在线借阅与归还、读者账户。
+- **馆务台**：图书管理、借阅管理、读者管理、统计分析，仅馆员账号可进入。
 
-Use a Node version accepted by `package.json` (`^22.13.0 || >=24.0.0`). Select an installed compatible runtime and keep it selected for installation, development and build:
+## 在线地址
 
-```sh
+<https://shiyue-library-wons32g0w5u.qoder.website>
+
+## 技术栈
+
+- 前端：Vite + React 19 + TypeScript + Tailwind CSS 4 + Zustand
+- 账号与数据：Supabase Postgres + RPC
+- 安全：密码哈希、数据库会话令牌、固定窗口限流、RLS + security definer RPC
+- 界面：纸墨底色、松绿主色与朱印标识；信息优先，动效克制并尊重 `prefers-reduced-motion`
+
+## 账号体系
+
+- **读者注册**：使用姓名、学号、电话和密码注册，登录名即学号；注册后立即可借阅。
+- **馆员开户**：馆员可在「读者管理」中新增读者并设置初始密码，也可为已有读者开通账号。
+- **重置密码**：馆员可为读者重置密码；密码修改后，该读者其他设备的会话会失效。
+- **读者自助**：可修改姓名/电话、修改密码、退出登录。
+- **权限**：`/admin/*` 仅馆员可访问；未登录访问借阅/账户页会回到登录页；读者进入馆务台会看到权限提示。
+- **按账号进入界面**：登录后系统根据账号角色自动进入读者端或馆务台，不提供手动切换入口；馆员账号不会进入读者端。
+- **初始馆员**：由 `supabase/setup.sql` 创建，用户名 `admin`；运行种子前先将其中的 `CHANGE_ME_ADMIN_PASSWORD` 替换为强密码，**首次登录后请立即在馆务台修改**。
+
+会话令牌有效期为 7 天；明文密码不会入库，数据库只保存密码哈希。业务表启用 RLS 且撤销 anon 表权限，浏览器只通过受控 RPC 访问。
+
+## 功能清单
+
+### 读者端
+
+- 首页：馆藏检索、今日服务信息、可借馆藏、分类索引、借阅规则。
+- 馆藏目录：按书名 / 作者 / ISBN 检索，分类与「仅看可借」筛选，筛选状态同步到 URL。
+- 图书详情：馆藏与可借数量、内容简介、同类馆藏；登录后借阅，借期 30 天。
+- 我的借阅：借阅中 / 已归还 / 逾期三栏，逾期标红；支持在线归还。
+- 我的账户：读者证、借阅统计、借阅规则、数据说明、修改资料、修改密码、退出登录。
+- 未登录只能浏览与搜索，借阅操作会引导登录。
+
+### 馆务台
+
+- 图书管理：新增 / 编辑 / 删除、搜索、分类与状态筛选、上架 / 下架、馆藏数量维护。
+- 借阅管理：借出登记、归还登记、逾期清单置顶、筛选与搜索。
+- 读者管理：新增读者与账号、开通账号、重置密码、删除读者（有未归还图书时不可删）。
+- 统计分析：馆藏总量、当前在借、逾期未还、注册读者；热门借阅 Top 5 与分类馆藏分布。
+- 馆员账号：刷新数据、修改自己的密码、退出登录、返回前台网站。
+
+### 业务规则
+
+- 每位读者同时最多借阅 **5 本**，借期 **30 天**。
+- 逾期 = 借阅中且今天超过应还日期，自动标红并置顶。
+- 可借数为 0、已达上限、重复借阅时不能借书。
+- 有未归还借阅的图书 / 读者不能删除。
+
+## 数据模型
+
+| 模型 | 主要字段 |
+| --- | --- |
+| `Book` | `title`、`author`、`isbn`、`category`、`publisher`、`totalCopies`、`availableCopies`、`coverColor`、`summary`、`active` |
+| `Reader` | `name`、`studentId`、`phone` |
+| `Account` | `username`（学号/馆员名）、`role`（reader/admin）、`readerId`、密码哈希 |
+| `Loan` | `readerId`、`bookId`、`borrowDate`、`dueDate`、`returnDate`、`status` |
+| `Session` | 会话令牌摘要、账号 ID、过期/撤销时间 |
+
+Supabase 表：`lib_readers`、`lib_accounts`、`lib_sessions`、`lib_auth_attempts`、`lib_books`、`lib_loans`。
+
+## 初始数据
+
+- **30 本图书**：文学、计算机、历史、艺术、科学、哲学各 5 本，含 1 本已下架、1 本已借完。
+- **6 位读者**：含完整联系方式与借阅记录，读者可自行注册账号，或由馆员开通。
+- **20 条借阅记录**：12 条借阅中（含 3 条逾期）、8 条已归还，日期随当前日期滚动。
+
+## 使用路径
+
+### 读者端
+
+1. 打开 `/reader` 浏览馆藏，或直接检索。
+2. 注册读者证后登录；已有读者档案的，可请馆员开通账号。
+3. 打开图书详情借阅，在「我的借阅」中归还。
+4. 「我的账户」可修改资料、修改密码、退出登录。
+
+### 馆务台
+
+1. 使用馆员账号登录，系统会自动进入馆务台。
+2. 「图书管理」维护馆藏；「借阅管理」登记借出/归还；「读者管理」新增读者并开户/重置密码。
+3. 「统计分析」查看指标与热门借阅。
+4. 左侧栏底部可刷新数据、修改馆员密码、退出或返回前台。
+
+## 本地运行
+
+要求 Node.js `^22.13.0 || >=24.0.0`。
+
+```bash
 npm ci
 npm run dev
-```
-
-Use the loopback URL printed by Vite. Edit `src/App.tsx`, `src/globals.css` and the title/description in `index.html`. Replace the sample page with the requested product before presenting a first meaningful preview. Import existing UI primitives from `@/components/ui/<component>` and compose them for the site's design. The neutral starter theme is a starting point, not the finished visual direction.
-
-For production output:
-
-```sh
 npm run build
 npm run preview
 ```
 
-The build fixes `NODE_ENV=production` before loading Vite, independently of the terminal environment. It checks the frontend and bundled component types and emits `dist/index.html` and assets. `npm run preview` serves this output locally. Reuse passing checks while source is unchanged; no additional unit-test suite or browser QA is required by the template.
+Supabase 项目地址与 publishable key 配置在 `src/lib/supabase.ts`，无需额外的本地后端；账号接口是 Supabase RPC。
 
-## Optional Function
+## Supabase 初始化
 
-The default page is entirely static and does not call a Function. For server behavior, adapt the public, credential-free example in `functions/handler.ts`. `functions/index.ts` is the Deno deployment entry point. Check `deno --version` before using a separate terminal for:
+`supabase/` 内保存了数据库初始化 SQL：
 
-```sh
-npm run check:function
-npm run dev:function
+- `setup.sql`：可读的完整版本（表、函数、权限、种子）。
+- `setup_tables.sql`：表结构与 RLS。
+- `setup_functions_ascii.sql`：鉴权与业务 RPC（使用 Unicode 转义，兼容 SQL Editor 编码）。
+- `seed_ascii.sql`：初始数据与馆员账号。
+
+当前线上项目已按顺序执行这些脚本。若需要重建一个新项目，建议在 Supabase SQL Editor 中依次运行：`setup_tables.sql` → `setup_functions_ascii.sql` → `seed_ascii.sql`。脚本可重复执行，种子使用冲突忽略，不会覆盖已修改的数据。
+
+首次部署前，请把 `setup.sql` / `seed_ascii.sql` 中的 `CHANGE_ME_ADMIN_PASSWORD` 替换成你自己的强密码，不要直接使用占位符或公开密码。
+
+## 项目结构
+
+```
+src/
+  types.ts                  数据模型（图书、读者、账号、借阅）
+  lib/supabase.ts           Supabase RPC 客户端与会话令牌
+  lib/library.ts            日期、逾期、借期等规则
+  store/library.ts          Zustand 状态与异步操作
+  components/Brand.tsx      朱印标识与馆名
+  pages/auth/               登录、注册
+  pages/reader/             读者端页面
+  pages/admin/              馆务台页面
+  components/AuthGuards.tsx 读者/馆员路由守卫
+supabase/                   数据库初始化与种子 SQL
 ```
 
-If Deno is unavailable, the static frontend can still build and run. Keep Function validation pending until Deno or an equivalent existing Function checker is available; `npm run build` checks the frontend only. Local proxy requests also need a running compatible Function server.
+## 部署
 
-The local service binds to `127.0.0.1:8000`; Vite development and built preview proxy `/functions/v1/app` to it, preserving the path. Probe with an available HTTP tool or Node `fetch`; with `curl` installed, for example:
+前端为纯静态构建（`dist/`），部署在 Qoder Sites；账号与借阅数据保存在 Supabase。浏览与搜索无需登录，注册/借阅/馆务台依赖云端 RPC。History 路由在 Qoder Sites 发布时启用 SPA 回退。
 
-```sh
-curl --fail 'http://127.0.0.1:5173/functions/v1/app?name=Visitor'
-```
+## 安全说明
 
-Use Vite's actual port if it differs. The same frontend request after deployment is routed by Qoder Sites. Local proxy configuration is not production routing. Keep local-only servers and fixtures in `dev/`, outside both publication directories. The included Function has no dependencies; add self-contained runtime imports as required. Frontend npm dependencies are not automatically installed in Functions.
-
-## Publish with Qoder Sites
-
-Open a local conversation in this project and follow the `sites-hosting` skill. Workspace registration is optional. Use the directory returned by `get_context` with:
-
-- `webDirectory: "dist"` after the build.
-- `spa: false` for the default single page; use `true` when adding client-side deep routes that need fallback.
-- `functionDirectory: "functions"` only if the application uses the Function. Omit it for static-only delivery.
-
-The Sites tools prepare artifacts and generate the publication descriptor; publish completed hosted work by default, unless the user explicitly requests a preview first or defers publication. Do not upload the project root, `node_modules`, `dev`, or source as the web artifact. A successful build or release does not prove an external integration works.
-
-For a new database-backed React page, follow the installed `sites-building` Skill's `references/function-backend.md`. Its assembled `assets/function-backend/` example includes `Notes.tsx`, Function routes and a schema using the platform's private database credentials. For a runnable records-and-attachments workbench, use that Skill's `references/records-example.md`; its setup command assembles a new project from this starter and keeps local fixtures outside deployment outputs. Preserve and adapt its application identity and ownership checks before exposing private records. `references/database.md`, `assets/database-react/App.tsx` and `assets/database-function/` are for existing legacy allocations only. These optional assets stay in the Skill rather than being copied into every static project.
-
-For database or Storage, follow the corresponding `sites-building` references and `sites-management` capability workflow. For AI, follow `sites-build-agent-app` and keep Cloud Agents access in the Function. Application credentials belong in server-side Sites Settings; frontend environment variables are public. This starter does not implement visitor login, database permissions, Cloud resource coordination or QCA sessions; add those only for the requested feature using the existing skills.
-
-See `PROVENANCE.md` and `vendor/` for source attribution and the preserved stylesheet license.
-
-After copying the starter, rename `gitignore.template` to `.gitignore` before installing dependencies. This keeps the file available in npm and bundled CLI resources.
-
-## Design workbench
-
-On Desktop, call `open_design_workbench` with the project name and design registration (pages and implemented Nudge capabilities). The tool creates the single `.站点名称.qoder.site` entry; update it through `update_design_workbench`. The starter deliberately contains no fixed-name project entry. Components consume `--site-*` variables defined in the existing application stylesheet. The workbench only previews temporary overrides and attaches requested changes to chat. The Agent implements changes and prepares publication artifacts before reporting completion; no dedicated theme file is required.
+- 馆员初始密码只用于首次上线，请在馆务台立即修改；不要在公开渠道传播。
+- 站点开放读者注册；如需正式运营，建议增加邮箱验证、找回密码、审计和更严格的风控。
+- 会话令牌保存在当前浏览器；修改密码会让其他设备的旧会话失效。
