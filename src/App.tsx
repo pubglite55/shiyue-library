@@ -40,6 +40,11 @@ const AdminReaders = lazy(() =>
 const AdminStats = lazy(() =>
   import("@/src/pages/admin/AdminStats").then((module) => ({ default: module.AdminStats })),
 );
+const ReaderStory = lazy(() =>
+  import("@/src/pages/reader/ReaderStory").then((module) => ({
+    default: module.ReaderStory,
+  })),
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -90,6 +95,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/reader" replace />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/reader/story" element={<ReaderStory />} />
 
           <Route path="/reader" element={<ReaderLayout />}>
             <Route index element={<ReaderHome />} />

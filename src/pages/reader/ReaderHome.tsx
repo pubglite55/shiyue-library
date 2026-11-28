@@ -221,6 +221,27 @@ export function ReaderHome() {
         </div>
       ) : null}
 
+      <section className="border-y border-border bg-ink text-[#efe9dc]">
+        <div className="mx-auto flex max-w-[1180px] flex-col gap-5 px-5 py-8 sm:flex-row sm:items-end sm:justify-between lg:px-8">
+          <div>
+            <p className="font-mono text-[9.5px] tracking-[0.18em] text-white/40 uppercase">
+              馆藏专题 · 001
+            </p>
+            <h2 className="mt-1.5 text-[22px] font-medium tracking-tight">三种尺度</h2>
+            <p className="mt-1.5 max-w-xl text-[11.5px] leading-6 text-white/50">
+              一座城、一个朝代、一百三十八亿年。从文学、历史与科学三条路径进入馆藏。
+            </p>
+          </div>
+          <Link
+            to="/reader/story"
+            className="inline-flex shrink-0 items-center gap-1.5 border-b border-white/40 pb-1 text-[11.5px] text-white/85 transition-colors hover:border-white hover:text-white"
+          >
+            进入专题
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-[1180px] px-5 py-10 lg:px-8 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
           <div>

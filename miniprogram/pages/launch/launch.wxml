@@ -1,0 +1,50 @@
+<view class="stage {{leaving ? 'is-leaving' : ''}}" style="padding-top: {{statusBarHeight + 20}}px;">
+  <view class="masthead">
+    <view class="brand">
+      <view class="seal-small">拾</view>
+      <view>
+        <view class="brand-name">拾页图书馆</view>
+        <view class="brand-sub">SHIYE LIBRARY</view>
+      </view>
+    </view>
+    <view class="issue">开屏原型 / 001</view>
+  </view>
+
+  <view class="hero">
+    <view class="ring ring-outer"></view>
+    <view class="ring ring-inner"></view>
+    <view class="aperture">
+      <view class="cover">
+        <view class="cover-top">
+          <text>拾页图书馆</text>
+          <text>文学</text>
+        </view>
+        <view class="cover-title">围城</view>
+        <view class="cover-rule"></view>
+        <view class="cover-author">钱锺书</view>
+        <view class="cover-bottom">
+          <text>人民文学出版社</text>
+          <text class="cover-seal">拾</text>
+        </view>
+      </view>
+    </view>
+    <view class="stamp">拾</view>
+  </view>
+
+  <view class="copy">
+    <view class="kicker">馆藏检索 · 在线借阅 · 读者账户</view>
+    <view class="title">拾页图书馆</view>
+    <view class="sub">一座安静的线上阅览室。</view>
+  </view>
+
+  <view class="actions">
+    <button class="enter" bindtap="enter">进入馆藏</button>
+    <view class="skip" bindtap="enter">跳过动画</view>
+  </view>
+
+  <view class="footer">
+    <text>THINK / READ / RETURN</text>
+    <text>2026.11</text>
+  </view>
+  <view class="loadbar"><view class="loadbar-fill"></view></view>
+</view>

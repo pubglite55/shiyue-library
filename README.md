@@ -15,6 +15,7 @@
 - 账号与数据：Supabase Postgres + RPC
 - 安全：密码哈希、数据库会话令牌、固定窗口限流、RLS + security definer RPC
 - 界面：纸墨底色、墨黑主色与朱印标识；信息优先，动效克制并尊重 `prefers-reduced-motion`
+- 馆藏专题：GSAP + Lenis 按需加载的滚动叙事页
 
 ## 账号体系
 
@@ -32,7 +33,8 @@
 
 ### 读者端
 
-- 首页：馆藏检索、今日服务信息、可借馆藏、分类索引、借阅规则。
+- 首页：馆藏检索、今日服务信息、馆藏专题入口、可借馆藏、分类索引、借阅规则。
+- 馆藏专题：`/reader/story` 滚动叙事页，三本馆藏分镜、遮罩开合、动效开关与减少动效模式。
 - 馆藏目录：按书名 / 作者 / ISBN 检索，分类与「仅看可借」筛选，筛选状态同步到 URL。
 - 图书详情：馆藏与可借数量、内容简介、同类馆藏；登录后借阅，借期 30 天。
 - 我的借阅：借阅中 / 已归还 / 逾期三栏，逾期标红；支持在线归还。
@@ -128,7 +130,11 @@ src/
   pages/admin/              馆务台页面
   components/AuthGuards.tsx 读者/馆员路由守卫
 supabase/                   数据库初始化与种子 SQL
+docs/                       微信小程序上线计划
+miniprogram/                微信小程序开屏原型与浏览器预览
 ```
+
+小程序原型：直接打开 `miniprogram/preview/index.html` 查看开屏动效；接入微信开发者工具的方式与后续计划见 `miniprogram/README.md` 和 `docs/wechat-mini-program-plan.md`。
 
 ## 部署
 

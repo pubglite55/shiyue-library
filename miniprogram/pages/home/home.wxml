@@ -1,0 +1,51 @@
+<view class="home">
+  <view class="topbar" style="padding-top: {{statusBarHeight}}px;">
+    <view class="brand">
+      <view class="seal-small">拾</view>
+      <view>
+        <view class="brand-name">拾页图书馆</view>
+        <view class="brand-sub">小程序原型</view>
+      </view>
+    </view>
+    <view class="replay" bindtap="replay">重播开屏</view>
+  </view>
+
+  <view class="hero">
+    <view class="eyebrow">馆藏检索 · PROTOTYPE</view>
+    <view class="headline">在馆藏中查找图书</view>
+    <view class="sub">这是开屏与视觉原型；微信登录、借阅与云端数据将在后续接入。</view>
+    <view class="search" bindtap="notReady">
+      <text class="search-icon">⌕</text>
+      <text class="search-placeholder">书名 / 作者 / ISBN</text>
+      <view class="search-action">检索</view>
+    </view>
+  </view>
+
+  <view class="shelf">
+    <view class="shelf-head">
+      <view>
+        <view class="shelf-title">可借馆藏</view>
+        <view class="shelf-sub">原型数据 · 非实时</view>
+      </view>
+      <view class="shelf-link" bindtap="notReady">全部馆藏 →</view>
+    </view>
+
+    <view class="grid">
+      <view class="book" wx:for="{{books}}" wx:key="title" bindtap="notReady">
+        <view class="book-cover" style="background-color: {{item.color}};">
+          <view class="book-top">
+            <text>拾页图书馆</text>
+            <text>{{item.category}}</text>
+          </view>
+          <view class="book-title">{{item.title}}</view>
+          <view class="book-author">{{item.author}}</view>
+          <view class="book-mark">拾</view>
+        </view>
+        <view class="book-name">{{item.title}}</view>
+        <view class="book-meta">{{item.author}} · 可借 {{item.available}} 册</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="note">开屏动效原型 · 正式版将接入微信登录、馆藏 API 与借阅流程</view>
+</view>

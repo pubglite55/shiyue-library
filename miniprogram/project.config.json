@@ -1,0 +1,25 @@
+{
+  "description": "拾页图书馆 · 微信小程序开屏原型",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "preview"
+      }
+    ]
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "compileHotReLoad": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.7.12",
+  "appid": "touristappid",
+  "projectname": "shiyue-library-mini",
+  "miniprogramRoot": "./",
+  "condition": {}
+}

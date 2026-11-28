@@ -5,6 +5,7 @@ import { overlineClass } from "@/src/lib/styles";
 const catalogLinks = [
   { to: "/reader/search", label: "馆藏目录" },
   { to: "/reader/search?only=1", label: "可借馆藏" },
+  { to: "/reader/story", label: "馆藏专题" },
   { to: "/register", label: "注册读者证" },
   { to: "/reader#rules", label: "借阅规则" },
 ];

@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>拾页图书馆 · 小程序开屏预览</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        display: grid;
+        min-height: 100vh;
+        place-items: center;
+        padding: 32px 16px;
+        background:
+          radial-gradient(circle at 80% 10%, rgb(156 59 46 / 0.14), transparent 34%),
+          #11110f;
+        color: #f3efe2;
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      }
+
+      .preview {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .preview-head {
+        display: flex;
+        width: 390px;
+        align-items: baseline;
+        justify-content: space-between;
+        color: rgb(243 239 226 / 0.55);
+        font-size: 9px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .preview-head strong {
+        color: #f3efe2;
+        font-weight: 500;
+      }
+
+      .phone {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        overflow: hidden;
+        border: 1px solid rgb(243 239 226 / 0.16);
+        border-radius: 28px;
+        background: #1a1916;
+        box-shadow:
+          0 40px 90px rgb(0 0 0 / 0.5),
+          0 0 0 7px rgb(243 239 226 / 0.035);
+      }
+
+      .statusbar {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 20;
+        display: flex;
+        height: 44px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 24px;
+        color: #f3efe2;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        transition: color 0.35s ease;
+        pointer-events: none;
+      }
+
+      .statusbar .status-right {
+        letter-spacing: 0.18em;
+        opacity: 0.7;
+      }
+
+      .phone.is-home .statusbar {
+        color: #1b1a17;
+      }
+
+      .launch,
+      .home {
+        position: absolute;
+        inset: 0;
+      }
+
+      .launch {
+        display: flex;
+        flex-direction: column;
+        padding: 64px 24px calc(18px + env(safe-area-inset-bottom));
+        background: #1a1916;
+        transition:
+          opacity 0.34s ease,
+          transform 0.34s ease;
+      }
+
+      .launch::before {
+        content: "";
+        position: absolute;
+        right: -112px;
+        bottom: -170px;
+        width: 380px;
+        height: 380px;
+        border: 1px solid rgb(243 239 226 / 0.08);
+        border-radius: 50%;
+        pointer-events: none;
+      }
+
+      .launch.is-leaving {
+        opacity: 0;
+        transform: scale(1.025);
+      }
+
+      .home[hidden],
+      .launch[hidden] {
+        display: none;
+      }
+
+      .masthead {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        animation: fade-down 0.7s 0.1s both;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .seal-small {
+        display: flex;
+        width: 29px;
+        height: 29px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 3px;
+        background: #9c3b2e;
+        color: #f8f2e6;
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 14px;
+      }
+
+      .brand-name {
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 14px;
+        letter-spacing: 0.03em;
+        line-height: 1.25;
+      }
+
+      .brand-sub {
+        margin-top: 2px;
+        color: rgb(243 239 226 / 0.35);
+        font-size: 6.5px;
+        letter-spacing: 0.2em;
+      }
+
+      .issue {
+        padding-top: 2px;
+        color: rgb(243 239 226 / 0.35);
+        font-size: 7.5px;
+        letter-spacing: 0.14em;
+      }
+
+      .hero {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-height: 0;
+        padding: 8px 0;
+      }
+
+      .ring {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        border-radius: 50%;
+      }
+
+      .ring-outer {
+        width: 322px;
+        height: 322px;
+        margin: -161px 0 0 -161px;
+        border: 1px solid rgb(243 239 226 / 0.16);
+        animation:
+          ring-in 1.2s 0.2s both,
+          spin-slow 26s 1.4s linear infinite;
+      }
+
+      .ring-inner {
+        width: 285px;
+        height: 285px;
+        margin: -142.5px 0 0 -142.5px;
+        border: 1px dashed rgb(243 239 226 / 0.18);
+        animation:
+          ring-in 1.2s 0.35s both,
+          spin-reverse 34s 1.6s linear infinite;
+      }
+
+      .aperture {
+        position: relative;
+        display: flex;
+        width: 261px;
+        height: 261px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgb(26 25 22 / 0.18);
+        border-radius: 50%;
+        background: #f2efe7;
+        animation: aperture-open 1s 0.32s cubic-bezier(0.22, 0.75, 0.2, 1) both;
+      }
+
+      .aperture::after {
+        content: "";
+        position: absolute;
+        inset: 18px;
+        border: 1px dashed rgb(26 25 22 / 0.2);
+        border-radius: 50%;
+      }
+
+      .cover {
+        position: relative;
+        display: flex;
+        width: 143px;
+        height: 215px;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 15px 13px;
+        border: 1px solid rgb(255 255 255 / 0.18);
+        background: #6e6248;
+        box-shadow: 0 12px 22px rgb(26 25 22 / 0.2);
+        color: #f8f3e7;
+        transform: rotate(-6deg);
+        animation: cover-in 1s 0.62s cubic-bezier(0.22, 0.75, 0.2, 1) both;
+      }
+
+      .cover::before {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border: 1px solid rgb(255 255 255 / 0.2);
+      }
+
+      .cover-top,
+      .cover-bottom {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 6px;
+        letter-spacing: 0.08em;
+        opacity: 0.66;
+      }
+
+      .cover-title {
+        position: relative;
+        z-index: 1;
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 19px;
+        line-height: 1.4;
+      }
+
+      .cover-rule {
+        position: relative;
+        z-index: 1;
+        width: 45px;
+        height: 1px;
+        margin-top: 9px;
+        background: rgb(248 243 231 / 0.4);
+      }
+
+      .cover-author {
+        position: relative;
+        z-index: 1;
+        margin-top: -55px;
+        font-size: 8px;
+        opacity: 0.75;
+      }
+
+      .cover-seal {
+        display: flex;
+        width: 15px;
+        height: 15px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgb(255 255 255 / 0.35);
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 8px;
+      }
+
+      .stamp {
+        position: absolute;
+        top: 6px;
+        right: 5px;
+        display: flex;
+        width: 48px;
+        height: 48px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 3px;
+        background: #9c3b2e;
+        box-shadow: 0 9px 16px rgb(0 0 0 / 0.2);
+        color: #f8f2e6;
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 22px;
+        animation: seal-stamp 0.8s 1.05s cubic-bezier(0.22, 0.75, 0.2, 1) both;
+      }
+
+      .copy {
+        position: relative;
+        z-index: 2;
+        padding-bottom: 12px;
+      }
+
+      .kicker {
+        color: rgb(243 239 226 / 0.42);
+        font-size: 8px;
+        letter-spacing: 0.12em;
+        animation: rise 0.7s 0.85s both;
+      }
+
+      .title {
+        margin-top: 6px;
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 32px;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        line-height: 1.1;
+        animation: rise 0.8s 0.95s both;
+      }
+
+      .sub {
+        margin-top: 4px;
+        color: rgb(243 239 226 / 0.45);
+        font-size: 10.5px;
+        letter-spacing: 0.05em;
+        animation: rise 0.8s 1.1s both;
+      }
+
+      .actions {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        animation: rise 0.7s 1.25s both;
+      }
+
+      .enter {
+        width: 100%;
+        height: 46px;
+        border: 0;
+        border-radius: 3px;
+        background: #f3efe2;
+        color: #1a1916;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        cursor: pointer;
+      }
+
+      .skip {
+        padding: 3px 8px;
+        border: 0;
+        background: transparent;
+        color: rgb(243 239 226 / 0.4);
+        font-size: 9px;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+      }
+
+      .footer {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        justify-content: space-between;
+        margin-top: 12px;
+        color: rgb(243 239 226 / 0.26);
+        font-size: 6.5px;
+        letter-spacing: 0.12em;
+        animation: fade-in 0.8s 1.45s both;
+      }
+
+      .loadbar {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 2px;
+        background: rgb(243 239 226 / 0.12);
+      }
+
+      .loadbar-fill {
+        width: 100%;
+        height: 100%;
+        background: #9c3b2e;
+        transform: scaleX(0);
+        transform-origin: left center;
+        animation: loadbar 2.9s linear forwards;
+      }
+
+      .home {
+        overflow-y: auto;
+        padding-bottom: 28px;
+        background: #f2efe7;
+        color: #1b1a17;
+      }
+
+      .home-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 52px 20px 12px;
+        border-bottom: 1px solid #ddd6c6;
+        background: #f2efe7;
+      }
+
+      .home .seal-small {
+        width: 28px;
+        height: 28px;
+        font-size: 13px;
+      }
+
+      .home .brand-name {
+        color: #1b1a17;
+        font-size: 14px;
+      }
+
+      .home .brand-sub {
+        color: #6a675d;
+        font-size: 7.5px;
+        letter-spacing: 0.14em;
+      }
+
+      .replay {
+        padding: 5px 8px;
+        border: 1px solid #ddd6c6;
+        border-radius: 3px;
+        background: transparent;
+        color: #6a675d;
+        font-size: 9px;
+        cursor: pointer;
+      }
+
+      .home-hero {
+        padding: 28px 20px 24px;
+        border-bottom: 1px solid #ddd6c6;
+      }
+
+      .home-eyebrow {
+        color: #6a675d;
+        font-size: 7.5px;
+        letter-spacing: 0.18em;
+      }
+
+      .home-headline {
+        margin-top: 9px;
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+        line-height: 1.22;
+      }
+
+      .home-sub {
+        max-width: 296px;
+        margin-top: 8px;
+        color: #6a675d;
+        font-size: 11px;
+        line-height: 1.85;
+      }
+
+      .home-search {
+        display: flex;
+        height: 44px;
+        align-items: center;
+        margin-top: 17px;
+        overflow: hidden;
+        border: 1px solid #cfc8b8;
+        border-radius: 3px;
+        background: #fffdf7;
+        color: #999487;
+        font-size: 11px;
+        cursor: pointer;
+      }
+
+      .home-search span:first-child {
+        padding-left: 12px;
+        color: #6a675d;
+        font-size: 15px;
+      }
+
+      .home-search span:nth-child(2) {
+        flex: 1;
+        padding-left: 7px;
+      }
+
+      .home-search span:last-child {
+        display: flex;
+        height: 44px;
+        width: 68px;
+        align-items: center;
+        justify-content: center;
+        background: #23221e;
+        color: #f8f5ec;
+        font-size: 11px;
+      }
+
+      .home-shelf {
+        padding: 22px 20px 0;
+      }
+
+      .home-shelf-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 9px;
+        border-bottom: 1px solid #ddd6c6;
+      }
+
+      .home-shelf-title {
+        font-size: 16px;
+        font-weight: 500;
+      }
+
+      .home-shelf-sub {
+        margin-top: 3px;
+        color: #6a675d;
+        font-size: 8.5px;
+      }
+
+      .home-shelf-link {
+        color: #6a675d;
+        font-size: 9px;
+        cursor: pointer;
+      }
+
+      .home-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+        margin-top: 14px;
+      }
+
+      .home-book {
+        min-width: 0;
+        cursor: pointer;
+      }
+
+      .home-cover {
+        position: relative;
+        display: flex;
+        aspect-ratio: 2 / 3;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 9px 8px;
+        border: 1px solid rgb(0 0 0 / 0.16);
+        border-radius: 2px;
+        color: #f8f3e7;
+        box-shadow: 0 4px 7px rgb(26 25 22 / 0.14);
+      }
+
+      .home-cover::before {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        border: 1px solid rgb(255 255 255 / 0.24);
+      }
+
+      .home-cover .cover-top {
+        position: relative;
+        z-index: 1;
+        font-size: 6px;
+        opacity: 0.66;
+      }
+
+      .home-cover .cover-title {
+        position: relative;
+        z-index: 1;
+        font-size: 15px;
+      }
+
+      .home-cover .cover-author {
+        position: relative;
+        z-index: 1;
+        margin-top: 0;
+        font-size: 7.5px;
+        opacity: 0.7;
+      }
+
+      .home-cover .cover-mark {
+        position: absolute;
+        right: 7px;
+        bottom: 7px;
+        display: flex;
+        width: 14px;
+        height: 14px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgb(255 255 255 / 0.35);
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 7px;
+        z-index: 1;
+      }
+
+      .home-book-name {
+        margin-top: 7px;
+        overflow: hidden;
+        font-family: "Songti SC", "STSong", "SimSun", serif;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .home-book-meta {
+        margin-top: 2px;
+        overflow: hidden;
+        color: #6a675d;
+        font-size: 8px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .preview-note {
+        margin-top: 8px;
+        color: #999487;
+        font-size: 8px;
+        line-height: 1.8;
+      }
+
+      .preview-actions {
+        display: flex;
+        width: 390px;
+        align-items: center;
+        justify-content: space-between;
+        color: rgb(243 239 226 / 0.4);
+        font-size: 9px;
+        letter-spacing: 0.08em;
+      }
+
+      .preview-actions button {
+        padding: 7px 10px;
+        border: 1px solid rgb(243 239 226 / 0.18);
+        border-radius: 3px;
+        background: transparent;
+        color: rgb(243 239 226 / 0.7);
+        font-size: 9px;
+        cursor: pointer;
+      }
+
+      @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      @keyframes fade-down {
+        from { opacity: 0; transform: translateY(-7px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @keyframes rise {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @keyframes ring-in {
+        from { opacity: 0; transform: scale(0.72); }
+        to { opacity: 1; transform: scale(1); }
+      }
+
+      @keyframes aperture-open {
+        from { opacity: 0; transform: scale(0.22); }
+        to { opacity: 1; transform: scale(1); }
+      }
+
+      @keyframes cover-in {
+        from { opacity: 0; transform: translateY(30px) rotate(-12deg) scale(0.9); }
+        to { opacity: 1; transform: translateY(0) rotate(-6deg) scale(1); }
+      }
+
+      @keyframes seal-stamp {
+        0% { opacity: 0; transform: scale(1.5) rotate(-8deg); }
+        60% { opacity: 1; transform: scale(0.94) rotate(2deg); }
+        100% { opacity: 1; transform: scale(1) rotate(0); }
+      }
+
+      @keyframes spin-slow {
+        to { transform: rotate(360deg); }
+      }
+
+      @keyframes spin-reverse {
+        to { transform: rotate(-360deg); }
+      }
+
+      @keyframes loadbar {
+        to { transform: scaleX(1); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .masthead,
+        .ring,
+        .aperture,
+        .cover,
+        .stamp,
+        .kicker,
+        .title,
+        .sub,
+        .actions,
+        .footer,
+        .loadbar-fill {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="preview">
+      <div class="preview-head">
+        <strong>拾页图书馆 · 小程序开屏</strong>
+        <span>BROWSER PREVIEW / 390 × 844</span>
+      </div>
+
+      <div class="phone" id="phone">
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="status-right">▮▮▮ 100%</span>
+        </div>
+
+        <section class="launch" id="launch">
+          <div class="masthead">
+            <div class="brand">
+              <div class="seal-small">拾</div>
+              <div>
+                <div class="brand-name">拾页图书馆</div>
+                <div class="brand-sub">SHIYE LIBRARY</div>
+              </div>
+            </div>
+            <div class="issue">开屏原型 / 001</div>
+          </div>
+
+          <div class="hero">
+            <div class="ring ring-outer"></div>
+            <div class="ring ring-inner"></div>
+            <div class="aperture">
+              <div class="cover">
+                <div class="cover-top"><span>拾页图书馆</span><span>文学</span></div>
+                <div class="cover-title">围城</div>
+                <div class="cover-rule"></div>
+                <div class="cover-author">钱锺书</div>
+                <div class="cover-bottom"><span>人民文学出版社</span><span class="cover-seal">拾</span></div>
+              </div>
+            </div>
+            <div class="stamp">拾</div>
+          </div>
+
+          <div class="copy">
+            <div class="kicker">馆藏检索 · 在线借阅 · 读者账户</div>
+            <div class="title">拾页图书馆</div>
+            <div class="sub">一座安静的线上阅览室。</div>
+          </div>
+
+          <div class="actions">
+            <button class="enter" id="enter">进入馆藏</button>
+            <button class="skip" id="skip">跳过动画</button>
+          </div>
+
+          <div class="footer">
+            <span>THINK / READ / RETURN</span>
+            <span>2026.11</span>
+          </div>
+          <div class="loadbar"><div class="loadbar-fill"></div></div>
+        </section>
+
+        <section class="home" id="home" hidden>
+          <div class="home-topbar">
+            <div class="brand">
+              <div class="seal-small">拾</div>
+              <div>
+                <div class="brand-name">拾页图书馆</div>
+                <div class="brand-sub">小程序原型</div>
+              </div>
+            </div>
+            <button class="replay" id="replay">重播开屏</button>
+          </div>
+
+          <div class="home-hero">
+            <div class="home-eyebrow">馆藏检索 · PROTOTYPE</div>
+            <div class="home-headline">在馆藏中查找图书</div>
+            <div class="home-sub">这是开屏与视觉原型；微信登录、借阅与云端数据将在后续接入。</div>
+            <div class="home-search">
+              <span>⌕</span>
+              <span>书名 / 作者 / ISBN</span>
+              <span>检索</span>
+            </div>
+          </div>
+
+          <div class="home-shelf">
+            <div class="home-shelf-head">
+              <div>
+                <div class="home-shelf-title">可借馆藏</div>
+                <div class="home-shelf-sub">原型数据 · 非实时</div>
+              </div>
+              <div class="home-shelf-link">全部馆藏 →</div>
+            </div>
+            <div class="home-grid">
+              <div class="home-book">
+                <div class="home-cover" style="background:#6E6248">
+                  <div class="cover-top"><span>拾页图书馆</span><span>文学</span></div>
+                  <div class="cover-title">围城</div>
+                  <div class="cover-author">钱锺书</div>
+                  <div class="cover-mark">拾</div>
+                </div>
+                <div class="home-book-name">围城</div>
+                <div class="home-book-meta">钱锺书 · 可借 3 册</div>
+              </div>
+              <div class="home-book">
+                <div class="home-cover" style="background:#A2482F">
+                  <div class="cover-top"><span>拾页图书馆</span><span>历史</span></div>
+                  <div class="cover-title">万历十五年</div>
+                  <div class="cover-author">黄仁宇</div>
+                  <div class="cover-mark">拾</div>
+                </div>
+                <div class="home-book-name">万历十五年</div>
+                <div class="home-book-meta">黄仁宇 · 可借 4 册</div>
+              </div>
+              <div class="home-book">
+                <div class="home-cover" style="background:#4B5D5C">
+                  <div class="cover-top"><span>拾页图书馆</span><span>科学</span></div>
+                  <div class="cover-title">万物简史</div>
+                  <div class="cover-author">比尔·布莱森</div>
+                  <div class="cover-mark">拾</div>
+                </div>
+                <div class="home-book-name">万物简史</div>
+                <div class="home-book-meta">比尔·布莱森 · 可借 3 册</div>
+              </div>
+              <div class="home-book">
+                <div class="home-cover" style="background:#6B4553">
+                  <div class="cover-top"><span>拾页图书馆</span><span>科学</span></div>
+                  <div class="cover-title">上帝掷骰子吗</div>
+                  <div class="cover-author">曹天元</div>
+                  <div class="cover-mark">拾</div>
+                </div>
+                <div class="home-book-name">上帝掷骰子吗</div>
+                <div class="home-book-meta">曹天元 · 可借 2 册</div>
+              </div>
+            </div>
+            <div class="preview-note">正式版将接入微信登录、馆藏 API 与借阅流程。</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="preview-actions">
+        <button id="replay-bottom">重播开屏</button>
+        <span>仅浏览器预览 · 实际以微信开发者工具为准</span>
+      </div>
+    </main>
+
+    <script>
+      const launch = document.getElementById("launch");
+      const home = document.getElementById("home");
+      const phone = document.getElementById("phone");
+      let leaveTimer = null;
+      let autoTimer = null;
+
+      function enter() {
+        if (launch.classList.contains("is-leaving")) return;
+        clearTimeout(autoTimer);
+        launch.classList.add("is-leaving");
+        leaveTimer = setTimeout(() => {
+          launch.hidden = true;
+          home.hidden = false;
+          phone.classList.add("is-home");
+          home.scrollTop = 0;
+        }, 340);
+      }
+
+      function replay() {
+        clearTimeout(autoTimer);
+        clearTimeout(leaveTimer);
+        location.reload();
+      }
+
+      document.getElementById("enter").addEventListener("click", enter);
+      document.getElementById("skip").addEventListener("click", enter);
+      document.getElementById("replay").addEventListener("click", replay);
+      document.getElementById("replay-bottom").addEventListener("click", replay);
+
+      autoTimer = setTimeout(enter, 3000);
+    </script>
+  </body>
+</html>

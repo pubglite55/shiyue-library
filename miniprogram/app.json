@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "pages/launch/launch",
+    "pages/home/home"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#1a1916",
+    "backgroundTextStyle": "light",
+    "navigationBarTextStyle": "white"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

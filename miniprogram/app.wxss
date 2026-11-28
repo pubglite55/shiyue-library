@@ -1,0 +1,13 @@
+page {
+  background: #1a1916;
+  color: #f3efe2;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+button::after {
+  border: none;
+}
+
+.serif {
+  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+}
