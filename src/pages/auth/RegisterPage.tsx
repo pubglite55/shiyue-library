@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthShell } from "@/src/components/auth/AuthShell";
+import { postLoginPath } from "@/src/components/AuthGuards";
 import { Field } from "@/src/components/Field";
 import { usePageTitle } from "@/src/lib/usePageTitle";
 import { btnPrimary, inputClass } from "@/src/lib/styles";
@@ -23,9 +24,10 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
   usePageTitle("注册读者账号");
 
-  if (account) return <Navigate to="/reader" replace />;
+  if (account) return <Navigate to={postLoginPath(account.role)} replace />;
 
   const update = (key: keyof typeof form, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -39,6 +41,7 @@ export function RegisterPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (inFlight.current) return;
     setError("");
     const next: Record<string, string> = {};
     if (!form.name.trim()) next.name = "请填写姓名";
@@ -51,20 +54,25 @@ export function RegisterPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    inFlight.current = true;
     setPending(true);
-    const result = await register({
-      name: form.name,
-      studentId: form.studentId,
-      phone: form.phone,
-      password: form.password,
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await register({
+        name: form.name,
+        studentId: form.studentId,
+        phone: form.phone,
+        password: form.password,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      toast.success("注册成功，已使用学号登录。");
+      navigate("/reader", { replace: true });
+    } finally {
+      inFlight.current = false;
+      setPending(false);
     }
-    toast.success("注册成功，已使用学号登录。");
-    navigate("/reader", { replace: true });
   };
 
   return (
@@ -138,7 +146,7 @@ export function RegisterPage() {
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[12px] leading-5 text-danger">
+          <p role="alert" className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm leading-5 text-danger">
             {error}
           </p>
         ) : null}

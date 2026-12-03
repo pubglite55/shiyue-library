@@ -52,20 +52,21 @@ export function ReaderSearch() {
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[28px] leading-tight font-medium tracking-tight">馆藏目录</h1>
-          <p className="mt-1.5 text-[12px] text-muted-foreground">
+          <p className="text-xs font-medium text-primary">读者服务</p>
+          <h1 className="mt-2 font-serif text-4xl leading-tight font-semibold">馆藏目录</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             共 {activeBooks.length} 种馆藏 · 在架可借 {availableTotal} 册
           </p>
         </div>
 
-        <div className="relative w-full sm:max-w-[340px]">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-stone" />
+        <div className="relative w-full sm:max-w-[360px]">
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-stone" />
           <input
             value={query}
             onChange={(event) => patchParams({ q: event.target.value })}
             placeholder="书名 / 作者 / ISBN"
             aria-label="搜索图书"
-            className="h-10 w-full rounded-[4px] border border-input bg-field pr-9 pl-9 text-[13px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-stone focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15"
+            className="h-12 w-full rounded-[4px] border border-input bg-field pr-9 pl-10 text-base text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-stone focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15"
           />
           {query ? (
             <button

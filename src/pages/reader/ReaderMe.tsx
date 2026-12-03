@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+  ArrowRight,
+  BarChart3,
   ChevronRight,
   Database,
   Info,
@@ -138,10 +140,9 @@ export function ReaderMe() {
       </nav>
 
       <div className="mt-4">
-        <h1 className="text-[28px] leading-tight font-medium tracking-tight">我的账户</h1>
-        <p className="mt-1.5 text-[12px] text-muted-foreground">
-          查看读者证、借阅概况与账号设置。
-        </p>
+        <p className="text-xs font-medium text-primary">读者服务</p>
+        <h1 className="mt-2 font-serif text-4xl leading-tight font-semibold">我的账户</h1>
+        <p className="mt-2 text-sm text-muted-foreground">查看读者证、借阅概况与账号设置。</p>
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_0.95fr] lg:items-start lg:gap-6">
@@ -191,6 +192,11 @@ export function ReaderMe() {
               </div>
             </div>
 
+            <Link to="/reader/report" className="mt-4 flex min-h-11 items-center justify-between gap-3 border-y border-border py-2 text-sm font-medium text-primary hover:underline">
+              <span className="inline-flex items-center gap-2"><BarChart3 aria-hidden="true" className="size-4" />查看 {new Date().getFullYear()} 阅读报告</span>
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+
             <div className="mt-4 flex items-end justify-between gap-4">
               <div>
                 <div
@@ -230,6 +236,12 @@ export function ReaderMe() {
           <section>
             <p className={cn(overlineClass, "mb-2 px-1")}>账号设置</p>
             <div className="divide-y divide-border border border-border bg-card">
+              <SettingRow
+                icon={BarChart3}
+                label="年度阅读报告"
+                description="查看借阅统计与年度书单"
+                onClick={() => navigate("/reader/report")}
+              />
               <SettingRow
                 icon={Info}
                 label="借阅规则"

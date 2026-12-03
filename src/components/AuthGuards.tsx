@@ -1,14 +1,37 @@
 import type { ReactNode } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import type { Account } from "@/src/types";
 import { BookOpen, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { btnOutline, btnPrimary, overlineClass } from "@/src/lib/styles";
 import { useLibraryStore } from "@/src/store/library";
 import { cn } from "@/lib/utils";
 
-function nextPath(pathname: string, search: string) {
-  const target = `${pathname}${search}`;
-  return target.startsWith("/") && !target.startsWith("//") ? target : "/reader";
+export const ADMIN_HOME = "/admin/books";
+export const READER_HOME = "/reader";
+
+const adminPaths = /^\/admin(?:\/(?:books|loans|readers|stats))?\/?$/;
+const readerPaths = /^\/reader(?:\/(?:search|story|loans|me|report|book\/[\w-]+))?\/?$/;
+
+export function postLoginPath(role: Account["role"], next: string | null = null): string {
+  const fallback = role === "admin" ? ADMIN_HOME : READER_HOME;
+  if (!next || /[\\\s]/.test(next)) return fallback;
+  const pathname = next.split(/[?#]/, 1)[0];
+  return (role === "admin" ? adminPaths : readerPaths).test(pathname) ? next : fallback;
+}
+
+export function loginPath(next: string): string {
+  return `/login?next=${encodeURIComponent(next)}`;
+}
+
+export function ReaderSurface() {
+  const role = useLibraryStore((state) => state.account?.role);
+  return role === "admin" ? <Navigate to={ADMIN_HOME} replace /> : <Outlet />;
+}
+
+function SignInRequired() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={loginPath(`${pathname}${search}${hash}`)} replace />;
 }
 
 function AccessDenied() {
@@ -47,32 +70,14 @@ function AccessDenied() {
   );
 }
 
-export function RequireReader({ children }: { children: ReactNode }) {
-  const account = useLibraryStore((state) => state.account);
-  const location = useLocation();
-  if (!account) {
-    return (
-      <Navigate
-        to={`/login?next=${encodeURIComponent(nextPath(location.pathname, location.search))}`}
-        replace
-      />
-    );
-  }
-  if (account.role !== "reader") return <Navigate to="/admin/books" replace />;
-  return <>{children}</>;
+export function RequireReader() {
+  const role = useLibraryStore((state) => state.account?.role);
+  if (!role) return <SignInRequired />;
+  return role === "reader" ? <Outlet /> : <Navigate to={ADMIN_HOME} replace />;
 }
 
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const account = useLibraryStore((state) => state.account);
-  const location = useLocation();
-  if (!account) {
-    return (
-      <Navigate
-        to={`/login?next=${encodeURIComponent(nextPath(location.pathname, location.search))}`}
-        replace
-      />
-    );
-  }
-  if (account.role !== "admin") return <AccessDenied />;
-  return <>{children}</>;
+  const role = useLibraryStore((state) => state.account?.role);
+  if (!role) return <SignInRequired />;
+  return role === "admin" ? <>{children}</> : <AccessDenied />;
 }

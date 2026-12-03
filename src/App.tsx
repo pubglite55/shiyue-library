@@ -10,13 +10,14 @@ import { Loader2 } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { BootScreen } from "@/src/components/BootScreen";
 import { ServiceError } from "@/src/components/ServiceError";
-import { RequireAdmin, RequireReader } from "@/src/components/AuthGuards";
+import { ADMIN_HOME, READER_HOME, ReaderSurface, RequireAdmin, RequireReader } from "@/src/components/AuthGuards";
 import { ReaderLayout } from "@/src/components/reader/ReaderLayout";
 import { ReaderHome } from "@/src/pages/reader/ReaderHome";
 import { ReaderSearch } from "@/src/pages/reader/ReaderSearch";
 import { ReaderBookDetail } from "@/src/pages/reader/ReaderBookDetail";
 import { ReaderLoans } from "@/src/pages/reader/ReaderLoans";
 import { ReaderMe } from "@/src/pages/reader/ReaderMe";
+import { ReaderReport } from "@/src/pages/reader/ReaderReport";
 import { LoginPage } from "@/src/pages/auth/LoginPage";
 import { RegisterPage } from "@/src/pages/auth/RegisterPage";
 import { useLibraryStore } from "@/src/store/library";
@@ -92,31 +93,21 @@ export default function App() {
       <ScrollToTop />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/reader" replace />} />
+          <Route path="/" element={<Navigate to={READER_HOME} replace />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/reader/story" element={<ReaderStory />} />
-
-          <Route path="/reader" element={<ReaderLayout />}>
-            <Route index element={<ReaderHome />} />
-            <Route path="search" element={<ReaderSearch />} />
-            <Route path="book/:bookId" element={<ReaderBookDetail />} />
-            <Route
-              path="loans"
-              element={
-                <RequireReader>
-                  <ReaderLoans />
-                </RequireReader>
-              }
-            />
-            <Route
-              path="me"
-              element={
-                <RequireReader>
-                  <ReaderMe />
-                </RequireReader>
-              }
-            />
+          <Route element={<ReaderSurface />}>
+            <Route path="/reader/story" element={<ReaderStory />} />
+            <Route path={READER_HOME} element={<ReaderLayout />}>
+              <Route index element={<ReaderHome />} />
+              <Route path="search" element={<ReaderSearch />} />
+              <Route path="book/:bookId" element={<ReaderBookDetail />} />
+              <Route element={<RequireReader />}>
+                <Route path="loans" element={<ReaderLoans />} />
+                <Route path="me" element={<ReaderMe />} />
+                <Route path="report" element={<ReaderReport />} />
+              </Route>
+            </Route>
           </Route>
 
           <Route
@@ -127,7 +118,7 @@ export default function App() {
               </RequireAdmin>
             }
           >
-            <Route index element={<Navigate to="/admin/books" replace />} />
+            <Route index element={<Navigate to={ADMIN_HOME} replace />} />
             <Route path="books" element={<AdminBooks />} />
             <Route path="loans" element={<AdminLoans />} />
             <Route path="readers" element={<AdminReaders />} />

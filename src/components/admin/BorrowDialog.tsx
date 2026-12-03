@@ -1,161 +1,86 @@
-import { useEffect, useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/src/components/Field";
-import {
-  LOAN_LIMIT,
-  LOAN_PERIOD_DAYS,
-  addDays,
-  formatDateCN,
-  readerActiveLoans,
-  todayISO,
-} from "@/src/lib/library";
+import { LOAN_LIMIT, LOAN_PERIOD_DAYS, readerActiveLoans } from "@/src/lib/library";
 import { btnOutline, btnPrimary, selectClass } from "@/src/lib/styles";
 import { useLibraryStore } from "@/src/store/library";
 import { cn } from "@/lib/utils";
 
-export function BorrowDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function BorrowDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const readers = useLibraryStore((state) => state.readers);
   const books = useLibraryStore((state) => state.books);
   const loans = useLibraryStore((state) => state.loans);
   const adminBorrow = useLibraryStore((state) => state.adminBorrow);
+  const formId = useId();
   const [readerId, setReaderId] = useState("");
   const [bookId, setBookId] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  const availableBooks = books.filter((book) => book.active && book.availableCopies > 0);
+  const [failure, setFailure] = useState("");
+  const pending = useRef(false);
 
   useEffect(() => {
     if (!open) return;
-    setReaderId(readers[0]?.id ?? "");
-    setBookId(availableBooks[0]?.id ?? "");
+    setReaderId("");
+    setBookId("");
+    setFailure("");
   }, [open]);
 
   const reader = readers.find((item) => item.id === readerId);
-  const book = availableBooks.find((item) => item.id === bookId);
-  const activeCount = reader ? readerActiveLoans(loans, reader.id).length : 0;
-  const overLimit = activeCount >= LOAN_LIMIT;
-  const dueDate = addDays(todayISO(), LOAN_PERIOD_DAYS);
-  const canSubmit = Boolean(reader && book) && !overLimit;
+  const available = books.filter((book) => book.active && book.availableCopies > 0);
+  const book = available.find((item) => item.id === bookId);
+  const active = reader ? readerActiveLoans(loans, reader.id) : [];
+  const alreadyBorrowed = active.some((loan) => loan.bookId === bookId);
+  const atLimit = active.length >= LOAN_LIMIT;
+  const canSubmit = Boolean(reader && book && !atLimit && !alreadyBorrowed);
 
-  const submit = async () => {
-    if (!reader || !book || submitting) {
-      if (!reader || !book) toast.error("请选择读者和图书");
-      return;
-    }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reader || !book || !canSubmit || pending.current) return;
+    pending.current = true;
     setSubmitting(true);
-    const result = await adminBorrow(reader.id, book.id);
-    setSubmitting(false);
-    if (result.ok) {
-      toast.success(result.message);
-      onOpenChange(false);
-    } else {
-      toast.error(result.message);
+    setFailure("");
+    try {
+      const result = await adminBorrow(reader.id, book.id);
+      if (result.ok) {
+        toast.success(result.message);
+        onOpenChange(false);
+      } else setFailure(result.message);
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
     }
-  };
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border-border bg-popover sm:max-w-[460px]">
+    <Dialog open={open} onOpenChange={(next) => { if (!pending.current) onOpenChange(next); }}>
+      <DialogContent className="border-border bg-popover sm:max-w-[480px]">
         <DialogHeader className="text-left">
-          <DialogTitle className="text-lg font-medium">借出登记</DialogTitle>
-          <DialogDescription>
-            为读者登记借阅，系统自动生成应还日期与借阅记录。
-          </DialogDescription>
+          <DialogTitle className="font-serif text-2xl font-semibold">借出登记</DialogTitle>
+          <DialogDescription>核对读者和图书后登记借出。应还日期以登记后的借阅记录为准。</DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-3.5">
+        <form id={formId} onSubmit={(event) => void submit(event)} className="space-y-4">
           <Field label="读者" htmlFor="borrow-reader">
-            <select
-              id="borrow-reader"
-              value={readerId}
-              onChange={(event) => setReaderId(event.target.value)}
-              className={selectClass}
-              disabled={readers.length === 0}
-            >
-              {readers.length === 0 ? <option value="">暂无读者</option> : null}
-              {readers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}（{item.studentId}）· 在借{" "}
-                  {readerActiveLoans(loans, item.id).length}/{LOAN_LIMIT}
-                </option>
-              ))}
+            <select id="borrow-reader" className={cn(selectClass, "min-h-11 text-base")} value={reader?.id ?? ""} disabled={!readers.length || submitting} onChange={(event) => { setReaderId(event.target.value); setFailure(""); }}>
+              <option value="" disabled>{readers.length ? "选择读者" : "暂无读者"}</option>
+              {readers.map((item) => <option key={item.id} value={item.id}>{item.name}（{item.studentId}）</option>)}
             </select>
           </Field>
-
-          <Field label="图书（仅列出可借馆藏）" htmlFor="borrow-book">
-            <select
-              id="borrow-book"
-              value={bookId}
-              onChange={(event) => setBookId(event.target.value)}
-              className={selectClass}
-              disabled={availableBooks.length === 0}
-            >
-              {availableBooks.length === 0 ? (
-                <option value="">当前没有可借图书</option>
-              ) : null}
-              {availableBooks.map((item) => (
-                <option key={item.id} value={item.id}>
-                  《{item.title}》· 可借 {item.availableCopies} 册
-                </option>
-              ))}
+          <Field label="图书" htmlFor="borrow-book">
+            <select id="borrow-book" className={cn(selectClass, "min-h-11 text-base")} value={book?.id ?? ""} disabled={!available.length || submitting} onChange={(event) => { setBookId(event.target.value); setFailure(""); }}>
+              <option value="" disabled>{available.length ? "选择可借图书" : "当前没有可借图书"}</option>
+              {available.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.isbn} · 可借 {item.availableCopies} 册</option>)}
             </select>
           </Field>
-
-          <div className="rounded-lg border border-border bg-muted/60 px-3.5 py-3">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>借期</span>
-              <span className="text-ink-soft">{LOAN_PERIOD_DAYS} 天</span>
-            </div>
-            <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
-              <span>应还日期</span>
-              <span className="inline-flex items-center gap-1 text-ink-soft">
-                <CalendarDays className="size-3.5 text-stone" />
-                {formatDateCN(dueDate)}
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
-              <span>读者在借</span>
-              <span className={cn(overLimit ? "font-medium text-danger" : "text-ink-soft")}>
-                {activeCount} / {LOAN_LIMIT} 本
-              </span>
-            </div>
-          </div>
-
-          {overLimit ? (
-            <p className="text-xs text-danger">该读者已达同时借阅上限，请先归还一本。</p>
-          ) : null}
-          {availableBooks.length === 0 ? (
-            <p className="text-xs text-danger">馆藏暂时全部借出，归还后才能登记新的借阅。</p>
-          ) : null}
-        </div>
-
+          <dl className="grid grid-cols-2 gap-4 border border-border bg-card p-4 text-sm">
+            <div><dt className="text-xs text-muted-foreground">借期</dt><dd className="mt-1">{LOAN_PERIOD_DAYS} 天</dd></div>
+            <div><dt className="text-xs text-muted-foreground">读者在借</dt><dd className={cn("mt-1 tabular-nums", atLimit && "text-danger")}>{reader ? `${active.length} / ${LOAN_LIMIT} 本` : "—"}</dd></div>
+          </dl>
+          {(failure || alreadyBorrowed || atLimit) && <p role="alert" className="text-sm text-danger">{failure || (alreadyBorrowed ? "该读者已借阅此书，未归还前不能重复登记。" : "该读者已达借阅上限。")}</p>}
+        </form>
         <DialogFooter>
-          <button type="button" className={btnOutline} onClick={() => onOpenChange(false)} disabled={submitting}>
-            取消
-          </button>
-          <button
-            type="button"
-            disabled={!canSubmit || submitting}
-            onClick={() => void submit()}
-            className={cn(btnPrimary, "disabled:opacity-45")}
-          >
-            {submitting ? "登记中…" : "确认借出"}
-          </button>
+          <button type="button" className={cn(btnOutline, "min-h-11")} onClick={() => onOpenChange(false)} disabled={submitting}>取消</button>
+          <button type="submit" form={formId} disabled={!canSubmit || submitting} aria-busy={submitting} className={cn(btnPrimary, "min-h-11")}>{submitting ? "登记中…" : "确认借出"}</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

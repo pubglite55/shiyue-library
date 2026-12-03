@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -49,16 +49,12 @@ type Feature = {
 
 export function ReaderStory() {
   const books = useLibraryStore((state) => state.books);
-  const account = useLibraryStore((state) => state.account);
-  const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const [motion, setMotion] = useState(() => {
     if (typeof window === "undefined") return false;
     return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   });
-  const isAdmin = account?.role === "admin";
-
   usePageTitle("馆藏专题");
 
   const features: Feature[] = FEATURE_DEFS.flatMap((def) => {
@@ -68,11 +64,7 @@ export function ReaderStory() {
   const featured = features[0];
 
   useEffect(() => {
-    if (isAdmin) navigate("/admin/books", { replace: true });
-  }, [isAdmin, navigate]);
-
-  useEffect(() => {
-    if (!motion || isAdmin) return;
+    if (!motion) return;
     const root = rootRef.current;
     if (!root) return;
 
@@ -188,9 +180,7 @@ export function ReaderStory() {
       if (progressRef.current) progressRef.current.style.transform = "scaleX(0)";
       ScrollTrigger.refresh();
     };
-  }, [motion, isAdmin]);
-
-  if (isAdmin) return null;
+  }, [motion]);
 
   if (!featured) {
     return (

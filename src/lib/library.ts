@@ -1,7 +1,8 @@
-import type { Loan, LoanDisplayStatus } from "@/src/types";
+import type { Account, Book, Loan, LoanDisplayStatus } from "@/src/types";
 
 export const LOAN_LIMIT = 5;
 export const LOAN_PERIOD_DAYS = 30;
+export const DUE_SOON_DAYS = 7;
 
 export function toISODate(date: Date): string {
   const y = date.getFullYear();
@@ -42,6 +43,31 @@ export function activeLoanCount(loans: Loan[], bookId: string): number {
 
 export function readerActiveLoans(loans: Loan[], readerId: string): Loan[] {
   return loans.filter((loan) => loan.readerId === readerId && loan.status === "borrowed");
+}
+
+export function daysUntilDue(loan: Loan): number {
+  return diffDays(loan.dueDate, todayISO());
+}
+
+export function dueSoonLoans(loans: Loan[], readerId: string, days = DUE_SOON_DAYS): Loan[] {
+  return readerActiveLoans(loans, readerId)
+    .filter((loan) => {
+      const remaining = daysUntilDue(loan);
+      return remaining >= 0 && remaining <= days;
+    })
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+export function getBorrowOffer(book: Book, account: Account | null, loans: Loan[]) {
+  const active = account?.role === "reader" && account.readerId ? readerActiveLoans(loans, account.readerId) : [];
+  const current = active.find((loan) => loan.bookId === book.id);
+  if (current) return { kind: "loans", label: "查看我的借阅", detail: `应还 ${formatDateCN(current.dueDate)}` } as const;
+  if (!book.active) return { kind: "blocked", label: "已下架", detail: "此版本暂不提供借阅。" } as const;
+  if (book.availableCopies <= 0) return { kind: "blocked", label: "暂无可借", detail: "馆藏已全部借出。" } as const;
+  if (!account) return { kind: "login", label: "登录后借阅", detail: `借期 ${LOAN_PERIOD_DAYS} 天。` } as const;
+  if (account.role !== "reader" || !account.readerId) return { kind: "blocked", label: "不可借阅", detail: "借阅需要有效的读者账号。" } as const;
+  if (active.length >= LOAN_LIMIT) return { kind: "blocked", label: "已达借阅上限", detail: `最多同时借阅 ${LOAN_LIMIT} 本，请先归还一本。` } as const;
+  return { kind: "borrow", label: "借阅这本书", detail: `借期 ${LOAN_PERIOD_DAYS} 天，实际应还日期以借阅记录为准。` } as const;
 }
 
 export function formatDate(iso: string | null): string {

@@ -34,7 +34,9 @@
 ### 读者端
 
 - 首页：馆藏检索、今日服务信息、馆藏专题入口、可借馆藏、分类索引、借阅规则。
+- 到期提醒：首页与「我的借阅」标出 7 天内到期的图书，按应还日期排序。
 - 馆藏专题：`/reader/story` 滚动叙事页，三本馆藏分镜、遮罩开合、动效开关与减少动效模式。
+- 年度阅读报告：`/reader/report` 按年份统计真实借阅次数、分类、月度节奏、年度书单和当前在借，不推断阅读时长或完成度。
 - 馆藏目录：按书名 / 作者 / ISBN 检索，分类与「仅看可借」筛选，筛选状态同步到 URL。
 - 图书详情：馆藏与可借数量、内容简介、同类馆藏；登录后借阅，借期 30 天。
 - 我的借阅：借阅中 / 已归还 / 逾期三栏，逾期标红；支持在线归还。
@@ -112,7 +114,7 @@ Supabase 项目地址与 publishable key 配置在 `src/lib/supabase.ts`，无�
 - `setup_functions_ascii.sql`：鉴权与业务 RPC（使用 Unicode 转义，兼容 SQL Editor 编码）。
 - `seed_ascii.sql`：初始数据与馆员账号。
 
-当前线上项目已按顺序执行这些脚本。若需要重建一个新项目，建议在 Supabase SQL Editor 中依次运行：`setup_tables.sql` → `setup_functions_ascii.sql` → `seed_ascii.sql`。脚本可重复执行，种子使用冲突忽略，不会覆盖已修改的数据。
+当前线上项目已按顺序执行这些脚本。若需要重建一个新项目，建议在 Supabase SQL Editor 中依次运行：`setup_tables.sql` → `setup_functions_ascii.sql` → `seed_ascii.sql`。`setup_schema.sql` 保留用于结构对照，不参与当前执行顺序。脚本可重复执行，种子使用冲突忽略，不会覆盖已修改的数据；**不要对生产库重复执行种子**，先在独立测试库验证。
 
 首次部署前，请把 `setup.sql` / `seed_ascii.sql` 中的 `CHANGE_ME_ADMIN_PASSWORD` 替换成你自己的强密码，不要直接使用占位符或公开密码。
 
@@ -128,13 +130,32 @@ src/
   pages/auth/               登录、注册
   pages/reader/             读者端页面
   pages/admin/              馆务台页面
-  components/AuthGuards.tsx 读者/馆员路由守卫
+  components/AuthGuards.tsx 读者/馆员路由守卫与登录后去向
+  pages/reader/ReaderReport.tsx 年度阅读报告
 supabase/                   数据库初始化与种子 SQL
 docs/                       微信小程序上线计划
 miniprogram/                微信小程序开屏原型与浏览器预览
+scripts/                    构建检查与隔离浏览器回归脚本
 ```
 
 小程序原型：直接打开 `miniprogram/preview/index.html` 查看开屏动效；接入微信开发者工具的方式与后续计划见 `miniprogram/README.md` 和 `docs/wechat-mini-program-plan.md`。
+
+## 验证
+
+生产构建：
+
+```bash
+npm run build
+```
+
+隔离浏览器回归（不会请求 Supabase 或生产接口，需要本机 Chrome 与 `puppeteer-core` 测试夹具）：
+
+```bash
+BROWSER_HARNESS="C:/path/to/puppeteer-harness" CHROME_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" node scripts/check-reader-home.mjs
+BROWSER_HARNESS="C:/path/to/puppeteer-harness" CHROME_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" node scripts/check-refresh.mjs
+```
+
+脚本覆盖读者搜索与借阅、到期提醒、年度报告、馆员借还、刷新失败反馈和角色路由；所有外部请求会由测试夹具拦截。
 
 ## 部署
 

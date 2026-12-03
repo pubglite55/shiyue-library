@@ -27,7 +27,7 @@ interface LibraryState {
   ready: boolean;
   error: string | null;
   init: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<ActionResult>;
   login: (username: string, password: string) => Promise<ActionResult>;
   register: (input: RegisterInput) => Promise<ActionResult>;
   logout: () => Promise<void>;
@@ -54,15 +54,25 @@ const BOOTSTRAP_ATTEMPTS = 3;
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
+async function requestSnapshot(token: string | null, timeoutMs?: number): Promise<LibrarySnapshot> {
+  const snapshot = await callRpc<LibrarySnapshot>("api_bootstrap", { p_token: token }, timeoutMs);
+  if (
+    snapshot.ok !== true ||
+    !Array.isArray(snapshot.books) ||
+    !Array.isArray(snapshot.readers) ||
+    !Array.isArray(snapshot.loans) ||
+    (snapshot.user !== null && snapshot.user?.role !== "reader" && snapshot.user?.role !== "admin")
+  ) {
+    throw new ApiError("服务返回的数据不完整。", "invalid_snapshot", 200);
+  }
+  return snapshot;
+}
+
 async function fetchBootstrap(token: string | null): Promise<LibrarySnapshot> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= BOOTSTRAP_ATTEMPTS; attempt += 1) {
     try {
-      const snapshot = await callRpc<LibrarySnapshot>("api_bootstrap", { p_token: token }, 12000);
-      if (!snapshot.ok || !Array.isArray(snapshot.books)) {
-        throw new ApiError("服务返回的数据不完整。", "invalid_snapshot", 200);
-      }
-      return snapshot;
+      return await requestSnapshot(token, 12000);
     } catch (error) {
       lastError = error;
       if (attempt < BOOTSTRAP_ATTEMPTS) await delay(attempt * 900);
@@ -151,12 +161,14 @@ export const useLibraryStore = create<LibraryState>()((set, get) => {
     refresh: async () => {
       const token = getSessionToken();
       try {
-        const snapshot = await callRpc<LibrarySnapshot>("api_bootstrap", { p_token: token });
-        if (!snapshot.ok || !Array.isArray(snapshot.books)) return;
+        const snapshot = await requestSnapshot(token);
+        if (getSessionToken() !== token) return fail("登录状态已变化，请重新刷新。");
         if (!snapshot.user && token) setSessionToken(null);
         applySnapshot(snapshot);
-      } catch {
-        // A failed refresh keeps the last verified data on screen.
+        if (!snapshot.user && token) return fail("登录已失效，请重新登录。");
+        return done("数据已刷新。");
+      } catch (error) {
+        return fail(bootstrapFailureMessage(error));
       }
     },
 

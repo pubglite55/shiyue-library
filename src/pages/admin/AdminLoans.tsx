@@ -1,378 +1,129 @@
-import { useState } from "react";
-import {
-  AlertTriangle,
-  ArrowLeftRight,
-  BadgeCheck,
-  Plus,
-  Search,
-  SearchX,
-  Undo2,
-} from "lucide-react";
+import { useRef, useState } from "react";
+import { AlertTriangle, Plus, Search, SearchX, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { BorrowDialog } from "@/src/components/admin/BorrowDialog";
 import { EmptyState } from "@/src/components/EmptyState";
 import { PageHeader } from "@/src/components/PageHeader";
-import { LoanStatusBadge } from "@/src/components/StatusBadge";
-import {
-  formatDate,
-  loanDisplayStatus,
-  overdueDays,
-} from "@/src/lib/library";
-import { btnPrimary, btnSecondary, inputClass } from "@/src/lib/styles";
+import { formatDate, loanDisplayStatus, overdueDays, LOAN_PERIOD_DAYS } from "@/src/lib/library";
+import { btnOutline, btnPrimary, inputClass } from "@/src/lib/styles";
 import { useLibraryStore } from "@/src/store/library";
-import type { Book, Loan, Reader } from "@/src/types";
+import type { LoanDisplayStatus } from "@/src/types";
 import { cn } from "@/lib/utils";
 
-type StatusFilter = "all" | "active" | "overdue" | "returned";
-
-const FILTERS: { value: StatusFilter; label: string }[] = [
+const filters = [
   { value: "all", label: "全部" },
-  { value: "active", label: "借阅中" },
   { value: "overdue", label: "逾期" },
+  { value: "borrowed", label: "借阅中" },
   { value: "returned", label: "已归还" },
-];
+] as const;
+type Filter = (typeof filters)[number]["value"];
+const rank: Record<LoanDisplayStatus, number> = { overdue: 0, borrowed: 1, returned: 2 };
+const columns = "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.65fr)_6rem_7.5rem]";
 
 export function AdminLoans() {
   const loans = useLibraryStore((state) => state.loans);
   const books = useLibraryStore((state) => state.books);
   const readers = useLibraryStore((state) => state.readers);
   const returnLoan = useLibraryStore((state) => state.returnLoan);
-  const [filter, setFilter] = useState<StatusFilter>("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [borrowOpen, setBorrowOpen] = useState(false);
+  const [returning, setReturning] = useState<string | null>(null);
+  const returnInFlight = useRef(false);
+  const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
 
-  const readerMap = new Map<string, Reader>(readers.map((reader) => [reader.id, reader]));
-  const bookMap = new Map<string, Book>(books.map((book) => [book.id, book]));
+  const readersById = new Map(readers.map((reader) => [reader.id, reader]));
+  const booksById = new Map(books.map((book) => [book.id, book]));
+  const counts = { all: loans.length, borrowed: 0, overdue: 0, returned: 0 };
+  const records = loans.map((loan) => {
+    const status = loanDisplayStatus(loan);
+    counts[status]++;
+    return { loan, status, reader: readersById.get(loan.readerId), book: booksById.get(loan.bookId) };
+  });
+  const keyword = query.trim().toLocaleLowerCase();
+  const visible = records.filter(({ status, reader, book }) => (
+    (filter === "all" || status === filter) &&
+    (!keyword || [reader?.name, reader?.studentId, book?.title, book?.isbn].some((value) => value?.toLocaleLowerCase().includes(keyword)))
+  )).sort((a, b) => rank[a.status] - rank[b.status] || (
+    a.status === "returned"
+      ? (b.loan.returnDate ?? "").localeCompare(a.loan.returnDate ?? "")
+      : a.loan.dueDate.localeCompare(b.loan.dueDate)
+  ) || a.loan.id.localeCompare(b.loan.id));
 
-  const overdueLoans = loans
-    .filter((loan) => loanDisplayStatus(loan) === "overdue")
-    .sort((a, b) => overdueDays(b) - overdueDays(a));
-
-  const counts: Record<StatusFilter, number> = {
-    all: loans.length,
-    active: loans.filter((loan) => loanDisplayStatus(loan) === "borrowed").length,
-    overdue: overdueLoans.length,
-    returned: loans.filter((loan) => loan.status === "returned").length,
-  };
-
-  const keyword = query.trim().toLowerCase();
-  const filtered = loans
-    .filter((loan) => {
-      if (filter === "active") return loanDisplayStatus(loan) === "borrowed";
-      if (filter === "overdue") return loanDisplayStatus(loan) === "overdue";
-      if (filter === "returned") return loan.status === "returned";
-      return true;
-    })
-    .filter((loan) => {
-      if (!keyword) return true;
-      const reader = readerMap.get(loan.readerId);
-      const book = bookMap.get(loan.bookId);
-      return (
-        (reader?.name.toLowerCase().includes(keyword) ?? false) ||
-        (reader?.studentId.includes(keyword) ?? false) ||
-        (book?.title.toLowerCase().includes(keyword) ?? false)
-      );
-    })
-    .sort((a, b) => {
-      const rank = (loan: Loan) =>
-        loan.status === "returned" ? 2 : loanDisplayStatus(loan) === "overdue" ? 0 : 1;
-      const diff = rank(a) - rank(b);
-      if (diff !== 0) return diff;
-      if (a.status === "returned") {
-        return (b.returnDate ?? "").localeCompare(a.returnDate ?? "");
-      }
-      return a.dueDate.localeCompare(b.dueDate);
-    });
-
-  const handleReturn = async (loan: Loan) => {
-    const result = await returnLoan(loan.id);
-    if (result.ok) toast.success(result.message);
-    else toast.error(result.message);
-  };
+  async function registerReturn(id: string) {
+    if (returnInFlight.current) return;
+    returnInFlight.current = true;
+    setReturning(id);
+    setFailure(null);
+    try {
+      const result = await returnLoan(id);
+      if (result.ok) toast.success(result.message);
+      else setFailure({ id, message: result.message });
+    } finally {
+      returnInFlight.current = false;
+      setReturning(null);
+    }
+  }
 
   return (
     <div>
-      <PageHeader
-        overline="流通管理"
-        title="借阅管理"
-        description="登记借出与归还，逾期记录自动标红并置顶提醒。"
-        actions={
-          <button type="button" className={btnPrimary} onClick={() => setBorrowOpen(true)}>
-            <Plus className="size-4" />
-            借出登记
-          </button>
-        }
-      />
-
-      <div
-        className={cn(
-          "mb-4 rounded-lg border p-4",
-          overdueLoans.length > 0
-            ? "border-danger/20 bg-danger-soft"
-            : "border-border bg-card",
-        )}
-      >
-        {overdueLoans.length > 0 ? (
-          <>
-            <div className="flex items-center gap-2 text-danger">
-              <AlertTriangle className="size-4" strokeWidth={2} />
-              <p className="text-[13px] font-medium">
-                逾期提醒 · {overdueLoans.length} 本图书未按期归还
-              </p>
-            </div>
-            <div className="mt-2.5 space-y-1.5">
-              {overdueLoans.map((loan) => {
-                const reader = readerMap.get(loan.readerId);
-                const book = bookMap.get(loan.bookId);
-                return (
-                  <div
-                    key={loan.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-xs text-danger"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="font-medium">{reader?.name ?? "未知读者"}</span>
-                      {" · "}《{book?.title ?? "未知图书"}》已逾期 {overdueDays(loan)} 天
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleReturn(loan)}
-                      className="shrink-0 text-[11px] underline underline-offset-2 hover:opacity-75"
-                    >
-                      登记归还
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-2 text-success">
-            <BadgeCheck className="size-4" />
-            <p className="text-xs">当前没有逾期记录，所有借阅都在期限内。</p>
+      <PageHeader overline="馆务台 / 流通" title="借阅管理" description="登记借出与归还，按应还日期处理未归还的图书。" actions={
+        <button type="button" className={cn(btnPrimary, "min-h-11 w-full sm:w-auto")} onClick={() => setBorrowOpen(true)}><Plus aria-hidden="true" className="size-4" />借出登记</button>
+      } />
+      <section aria-label="借阅工作台" className="border border-border bg-card">
+        <div className="space-y-4 border-b border-border p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-sm font-medium" role="status">{counts.overdue ? <><AlertTriangle aria-hidden="true" className="size-4 text-danger" /><span className="text-danger">{counts.overdue} 笔逾期待处理</span></> : "当前无逾期"}</p>
+            <p className="text-sm text-muted-foreground tabular-nums">在借共 {counts.borrowed + counts.overdue} 笔</p>
           </div>
-        )}
-      </div>
-
-      <div className="mb-4 rounded-lg border border-border bg-card p-3.5">
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-1">
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setFilter(option.value)}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs transition-colors",
-                  filter === option.value
-                    ? "bg-secondary font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-                <span
-                  className={cn(
-                    "ml-1.5 text-[10px]",
-                    option.value === "overdue" && counts.overdue > 0
-                      ? "text-danger"
-                      : "text-stone",
-                  )}
-                >
-                  {counts[option.value]}
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="relative w-full md:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索读者或图书"
-              aria-label="搜索借阅记录"
-              className={cn(inputClass, "pl-9")}
-            />
+          <div className="grid gap-3 md:grid-cols-[1fr_minmax(12rem,18rem)] md:items-center">
+            <div role="group" aria-label="借阅状态" className="flex flex-wrap gap-1">
+              {filters.map(({ value, label }) => (
+                <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={cn("min-h-11 rounded-md px-3 text-sm transition-colors", filter === value ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground hover:bg-secondary")}>
+                  {label} <span className="ml-0.5 tabular-nums">{counts[value]}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative">
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone" />
+              <input type="search" aria-label="搜索借阅记录" placeholder="读者、学号、书名或 ISBN" className={cn(inputClass, "min-h-11 pl-9 text-base")} value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {filtered.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title="没有符合条件的借阅记录"
-            description="调整筛选条件，或为该读者登记一笔新的借出。"
-            action={
-              <button
-                type="button"
-                onClick={() => {
-                  setFilter("all");
-                  setQuery("");
-                }}
-                className="rounded-lg border border-border bg-card px-3.5 py-2 text-xs text-ink-soft hover:bg-muted"
-              >
-                清除筛选
-              </button>
-            }
-          />
-        ) : (
+        <p className="border-b border-border px-4 py-2 text-sm text-muted-foreground sm:px-5" aria-live="polite">显示 {visible.length} 条记录</p>
+        {visible.length ? (
           <>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/70 text-[11px] text-stone">
-                  <th className="px-4 py-2.5 font-medium">读者</th>
-                  <th className="px-3 py-2.5 font-medium">图书</th>
-                  <th className="px-3 py-2.5 font-medium">借出</th>
-                  <th className="px-3 py-2.5 font-medium">应还</th>
-                  <th className="px-3 py-2.5 font-medium">归还</th>
-                  <th className="px-3 py-2.5 font-medium">状态</th>
-                  <th className="px-4 py-2.5 text-right font-medium">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {filtered.map((loan) => {
-                  const reader = readerMap.get(loan.readerId);
-                  const book = bookMap.get(loan.bookId);
-                  const overdue = loanDisplayStatus(loan) === "overdue";
-                  return (
-                    <tr
-                      key={loan.id}
-                      className={cn(
-                        "transition-colors",
-                        overdue
-                          ? "bg-danger-soft/40 hover:bg-danger-soft/60"
-                          : "hover:bg-secondary/30",
-                      )}
-                    >
-                      <td className="px-4 py-3">
-                        <p className="text-[13px] font-medium">{reader?.name ?? "未知"}</p>
-                        <p className="font-mono text-[10px] text-stone">
-                          {reader?.studentId ?? "—"}
-                        </p>
-                      </td>
-                      <td className="max-w-[220px] px-3 py-3">
-                        <p className="truncate font-serif text-[13px]">
-                          {book?.title ?? "未知图书"}
-                        </p>
-                        <p className="truncate text-[11px] text-stone">{book?.author ?? ""}</p>
-                      </td>
-                      <td className="px-3 py-3 text-xs whitespace-nowrap text-muted-foreground">
-                        {formatDate(loan.borrowDate)}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-3 py-3 text-xs whitespace-nowrap",
-                          overdue ? "font-medium text-danger" : "text-muted-foreground",
-                        )}
-                      >
-                        {formatDate(loan.dueDate)}
-                      </td>
-                      <td className="px-3 py-3 text-xs whitespace-nowrap text-muted-foreground">
-                        {formatDate(loan.returnDate)}
-                      </td>
-                      <td className="px-3 py-3">
-                        {overdue ? (
-                          <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-danger">
-                            逾期 {overdueDays(loan)} 天
-                          </span>
-                        ) : (
-                          <LoanStatusBadge loan={loan} />
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {loan.status === "borrowed" ? (
-                          <button
-                            type="button"
-                            onClick={() => void handleReturn(loan)}
-                            className={cn(btnSecondary, "h-7 px-2.5 text-[11px]")}
-                          >
-                            <Undo2 className="size-3" />
-                            归还
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-stone">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="divide-y divide-border/70 md:hidden">
-            {filtered.map((loan) => {
-              const reader = readerMap.get(loan.readerId);
-              const book = bookMap.get(loan.bookId);
-              const overdue = loanDisplayStatus(loan) === "overdue";
-              return (
-                <article
-                  key={loan.id}
-                  className={cn("p-4", overdue && "bg-danger-soft/40")}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium">
-                        {reader?.name ?? "未知读者"}
-                        <span className="ml-1.5 font-mono text-[10px] font-normal text-stone">
-                          {reader?.studentId ?? "—"}
-                        </span>
-                      </p>
-                      <p className="mt-1 line-clamp-1 font-serif text-sm">
-                        {book?.title ?? "未知图书"}
-                      </p>
-                      <p className="truncate text-[10px] text-stone">{book?.author ?? ""}</p>
-                    </div>
-                    {overdue ? (
-                      <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-danger">
-                        逾期 {overdueDays(loan)} 天
-                      </span>
-                    ) : (
-                      <LoanStatusBadge loan={loan} />
-                    )}
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-                    <span>
-                      借出{" "}
-                      <span className="text-ink-soft">{formatDate(loan.borrowDate)}</span>
-                    </span>
-                    <span>
-                      应还{" "}
-                      <span className={cn(overdue ? "font-medium text-danger" : "text-ink-soft")}>
-                        {formatDate(loan.dueDate)}
-                      </span>
-                    </span>
-                    {loan.returnDate ? (
-                      <span className="col-span-2">
-                        归还 <span className="text-ink-soft">{formatDate(loan.returnDate)}</span>
-                      </span>
-                    ) : null}
-                  </div>
-                  {loan.status === "borrowed" ? (
-                    <div className="mt-2.5 flex justify-end border-t border-border/60 pt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleReturn(loan)}
-                        className={cn(btnSecondary, "h-9 px-3.5 text-xs")}
-                      >
-                        <Undo2 className="size-3" />
-                        登记归还
-                      </button>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
+            <div aria-hidden="true" className={cn("hidden gap-4 border-b border-border bg-muted/60 px-5 py-3 text-sm font-medium text-muted-foreground lg:grid", columns)}>
+              <span>图书</span><span>读者</span><span>流通日期</span><span>状态</span><span>操作</span>
+            </div>
+            <ul aria-label="借阅记录" className="divide-y divide-border">
+              {visible.map(({ loan, status, reader, book }) => (
+                <li key={loan.id} className={cn("grid grid-cols-2 items-start gap-x-4 gap-y-3 px-4 py-4 sm:px-5 lg:items-center", columns, status === "overdue" && "bg-danger-soft/30")}>
+                  <div className="min-w-0"><p className="font-serif text-base leading-snug font-semibold wrap-break-word">{book?.title ?? "未知图书"}</p><p className="mt-1 text-xs text-muted-foreground wrap-break-word">{book?.author}</p></div>
+                  <div className="min-w-0"><p className="text-sm font-medium wrap-break-word">{reader?.name ?? "未知读者"}</p><p className="mt-1 font-mono text-xs text-muted-foreground wrap-break-word">{reader?.studentId ?? "—"}</p></div>
+                  <dl className="col-span-2 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums lg:col-span-1">
+                    <div><dt className="text-muted-foreground">借出</dt><dd className="mt-0.5">{formatDate(loan.borrowDate)}</dd></div>
+                    <div><dt className="text-muted-foreground">应还</dt><dd className={cn("mt-0.5", status === "overdue" && "font-semibold text-danger")}>{formatDate(loan.dueDate)}</dd></div>
+                    {loan.returnDate && <div><dt className="text-muted-foreground">归还</dt><dd className="mt-0.5">{formatDate(loan.returnDate)}</dd></div>}
+                  </dl>
+                  <span className={cn("self-center text-xs font-semibold", status === "overdue" ? "text-danger" : "text-muted-foreground")}>
+                    {status === "overdue" ? `逾期 ${overdueDays(loan)} 天` : status === "returned" ? "已归还" : "借阅中"}
+                  </span>
+                  {status !== "returned" ? (
+                    <button type="button" disabled={returning !== null} aria-busy={returning === loan.id} className={cn(btnOutline, "min-h-11 justify-self-end lg:justify-self-start")} aria-label={`登记归还：${book?.title ?? "未知图书"}，${reader?.name ?? "未知读者"}`} onClick={() => void registerReturn(loan.id)}>
+                      <Undo2 aria-hidden="true" className="size-4" />{returning === loan.id ? "登记中…" : "登记归还"}
+                    </button>
+                  ) : <span aria-hidden="true" className="hidden text-muted-foreground lg:block">—</span>}
+                  {failure?.id === loan.id && <p role="alert" className="col-span-full text-sm text-danger">{failure.message}</p>}
+                </li>
+              ))}
+            </ul>
           </>
+        ) : (
+          <EmptyState icon={SearchX} title="没有符合条件的借阅记录" description="试试其他筛选条件。" action={<button type="button" className={btnOutline} onClick={() => { setFilter("all"); setQuery(""); }}>清除筛选</button>} />
         )}
-      </div>
-
-      <p className="mt-3 flex items-center gap-1.5 px-1 text-[11px] text-stone">
-        <ArrowLeftRight className="size-3.5" />
-        借期 30 天；归还后馆藏可借数量自动加一，逾期记录会在读者端同步标红。
-      </p>
-
+      </section>
+      <p className="mt-4 text-sm text-muted-foreground">借期 {LOAN_PERIOD_DAYS} 天，归还成功后，系统会更新可借库存。</p>
       <BorrowDialog open={borrowOpen} onOpenChange={setBorrowOpen} />
     </div>
   );

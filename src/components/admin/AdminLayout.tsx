@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
@@ -27,21 +27,12 @@ const navItems = [
   { to: "/admin/stats", label: "统计分析", icon: BarChart3 },
 ];
 
-const pageTitles: Record<string, string> = {
-  "/admin/books": "图书管理",
-  "/admin/loans": "借阅管理",
-  "/admin/readers": "读者管理",
-  "/admin/stats": "统计分析",
-};
-
 function SidebarContent({
   onNavigate,
-  onRefresh,
   onOpenPassword,
   onLogout,
 }: {
   onNavigate?: () => void;
-  onRefresh: () => void;
   onOpenPassword: () => void;
   onLogout: () => void;
 }) {
@@ -94,14 +85,6 @@ function SidebarContent({
         <div className="mt-2 space-y-0.5">
           <button
             type="button"
-            onClick={onRefresh}
-            className="flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-[11.5px] text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
-          >
-            <RefreshCw className="size-3.5" />
-            刷新数据
-          </button>
-          <button
-            type="button"
             onClick={onOpenPassword}
             className="flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-[11.5px] text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
@@ -131,12 +114,23 @@ export function AdminLayout() {
   const account = useLibraryStore((state) => state.account);
   const refresh = useLibraryStore((state) => state.refresh);
   const logout = useLibraryStore((state) => state.logout);
-  const pageTitle = pageTitles[location.pathname] ?? "馆务台";
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshInFlight = useRef(false);
+  const pageTitle = navItems.find((item) => item.to === location.pathname)?.label ?? "馆务台";
   usePageTitle(pageTitle);
 
   const handleRefresh = async () => {
-    await refresh();
-    toast.success("数据已刷新。");
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    setRefreshing(true);
+    try {
+      const result = await refresh();
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.message);
+    } finally {
+      refreshInFlight.current = false;
+      setRefreshing(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -149,7 +143,6 @@ export function AdminLayout() {
     <div className="min-h-dvh bg-background lg:pl-[248px]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] lg:block">
         <SidebarContent
-          onRefresh={() => void handleRefresh()}
           onOpenPassword={() => setPasswordOpen(true)}
           onLogout={() => void handleLogout()}
         />
@@ -161,10 +154,6 @@ export function AdminLayout() {
           <SheetDescription className="sr-only">后台管理端导航菜单</SheetDescription>
           <SidebarContent
             onNavigate={() => setMenuOpen(false)}
-            onRefresh={() => {
-              setMenuOpen(false);
-              void handleRefresh();
-            }}
             onOpenPassword={() => {
               setMenuOpen(false);
               setPasswordOpen(true);
@@ -197,10 +186,13 @@ export function AdminLayout() {
             <button
               type="button"
               aria-label="刷新数据"
+              aria-busy={refreshing}
+              disabled={refreshing}
               onClick={() => void handleRefresh()}
-              className="grid size-8 place-items-center rounded-[4px] border border-border bg-card text-stone transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-primary hover:bg-secondary disabled:opacity-60"
             >
-              <RefreshCw className="size-3.5" />
+              <RefreshCw aria-hidden="true" className={cn("size-4", refreshing && "motion-safe:animate-spin")} />
+              <span>{refreshing ? "刷新中" : "刷新"}</span>
             </button>
             {account ? (
               <span className="hidden items-center gap-1.5 text-[11.5px] text-stone sm:flex">

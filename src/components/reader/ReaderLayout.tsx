@@ -30,7 +30,6 @@ export function ReaderLayout() {
   const [headerQuery, setHeaderQuery] = useState("");
 
   const isReader = account?.role === "reader";
-  const isAdmin = account?.role === "admin";
   const overdueCount =
     isReader && account?.readerId
       ? loans.filter(
@@ -45,10 +44,6 @@ export function ReaderLayout() {
     }
   }, [location.pathname, location.search]);
 
-  useEffect(() => {
-    if (isAdmin) navigate("/admin/books", { replace: true });
-  }, [isAdmin, navigate]);
-
   const bookId = location.pathname.startsWith("/reader/book/")
     ? location.pathname.split("/")[3]
     : null;
@@ -60,7 +55,9 @@ export function ReaderLayout() {
         ? "我的借阅"
         : location.pathname === "/reader/me"
           ? "我的账户"
-          : bookId
+          : location.pathname === "/reader/report"
+            ? "年度阅读报告"
+            : bookId
             ? currentBook
               ? `《${currentBook.title}》`
               : "图书详情"
@@ -75,8 +72,6 @@ export function ReaderLayout() {
 
   const isNavActive = (to: string, exact?: boolean) =>
     exact ? location.pathname === to : location.pathname.startsWith(to);
-
-  if (isAdmin) return null;
 
   return (
     <div className="min-h-dvh bg-background">

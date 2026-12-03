@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthShell } from "@/src/components/auth/AuthShell";
+import { postLoginPath } from "@/src/components/AuthGuards";
 import { Field } from "@/src/components/Field";
 import { usePageTitle } from "@/src/lib/usePageTitle";
 import { btnPrimary, inputClass } from "@/src/lib/styles";
@@ -19,36 +20,39 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
   usePageTitle("登录");
 
   const rawNext = params.get("next") ?? "";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "";
 
   if (account) {
-    return <Navigate to={account.role === "admin" ? "/admin/books" : "/reader"} replace />;
+    return <Navigate to={postLoginPath(account.role, next)} replace />;
   }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError("");
     setPending(true);
-    const result = await login(username, password);
-    setPending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    try {
+      const result = await login(username, password);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      const current = useLibraryStore.getState().account;
+      if (!current) {
+        setError("登录状态异常，请重试。");
+        return;
+      }
+      toast.success(`欢迎回来，${current.name}。`);
+      navigate(postLoginPath(current.role, next), { replace: true });
+    } finally {
+      inFlight.current = false;
+      setPending(false);
     }
-    const current = useLibraryStore.getState().account;
-    if (!current) {
-      setError("登录状态异常，请重试。");
-      return;
-    }
-    toast.success(`欢迎回来，${current.name}。`);
-    if (current.role === "admin") {
-      navigate(next.startsWith("/admin") ? next : "/admin/books", { replace: true });
-      return;
-    }
-    navigate(next.startsWith("/admin") ? "/reader" : next || "/reader", { replace: true });
   };
 
   return (
@@ -99,7 +103,7 @@ export function LoginPage() {
         </Field>
 
         {error ? (
-          <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[12px] leading-5 text-danger">
+          <p role="alert" className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm leading-5 text-danger">
             {error}
           </p>
         ) : null}
